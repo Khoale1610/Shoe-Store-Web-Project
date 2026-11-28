@@ -47,7 +47,7 @@ CREATE TABLE SanPham (
     MaDanhMuc INT NOT NULL,
     ThuongHieu NVARCHAR(50),
     GiaGoc DECIMAL(18, 2) NOT NULL,
-    HinhAnh NVARCHAR(255), -- Lưu đường dẫn ảnh đại diện
+    HinhAnh NVARCHAR(MAX), -- Lưu đường dẫn ảnh đại diện
     GioiTinh NVARCHAR(20) DEFAULT N'Unisex', -- Dùng cho Radio: Nam, Nữ, Unisex
     NhanNoiBat NVARCHAR(100), -- Dùng cho Checkbox: VD "Moi,BanChay,GiamGia"
     MoTa NVARCHAR(MAX),
@@ -378,4 +378,28 @@ VALUES
 (2, 23, 1, 2690000),
 (2, 41, 1, 2390000),
 (3, 29, 1, 2690000);
+GO
+
+-- Mẫu UPDATE ảnh cho 14 đôi giày (thay chuỗi URL trong N'...' bằng link ảnh chuẩn)
+UPDATE SanPham SET HinhAnh = N'https://images.stockx.com/images/Nike-Air-Zoom-Pegasus-41-Atmosphere-Total-Orange-Hydrangeas-Obsidian-Womens.jpg?fit=fill&bg=FFFFFF&w=700&h=500&fm=webp&auto=compress&q=90&dpr=2&trim=color&updated_at=1742935546' WHERE MaSanPham = 1;  -- Nike Air Zoom Pegasus 41
+UPDATE SanPham SET HinhAnh = N'https://assets.adidas.com/images/w_1880,f_auto,q_auto/4f225a0bbc3e43729858af0100006731_9366/HQ4207_01_00_standard.jpg' WHERE MaSanPham = 2;  -- Adidas Ultraboost Siêu Nhẹ
+UPDATE SanPham SET HinhAnh = N'https://static.nike.com/a/images/t_PDP_1728_v1/f_auto,q_auto:eco/e98dd904-3912-4c3b-a6f9-9d88f3d9036b/NIKE+METCON+9.png' WHERE MaSanPham = 3;  -- Nike Metcon 9
+UPDATE SanPham SET HinhAnh = N'https://tennis.com.ua/wp-content/uploads/2025/07/asics-novac-blue-03.jpg' WHERE MaSanPham = 4;  -- Asics Court FF 3 Novak
+UPDATE SanPham SET HinhAnh = N'https://img.buzzfeed.com/buzzfeed-static/complex/images/Y19jcm9wLGhfMTA3OCx3XzE5MTcseF80NCx5XzYxOQ==/b6qzjb9cxhexznu9twl9/nike-air-force-1-low-fresh-dm0211-100-pair.jpg?output-format=jpg&output-quality=auto' WHERE MaSanPham = 5;  -- Nike Air Force 1
+UPDATE SanPham SET HinhAnh = N'https://media.sivasdescalzo.com/media/catalog/product/B/7/B75806_sivasdescalzo-adidas-SAMBA_OG-1670001647-2.jpg?width=3840' WHERE MaSanPham = 6;  -- Adidas Samba OG
+UPDATE SanPham SET HinhAnh = N'https://us.sneakersnstuff.com/cdn/shop/files/HV4091-006_02.jpg?v=1761117587&width=2560' WHERE MaSanPham = 7;  -- Air Jordan 1 Phiên Bản Đặc Biệt
+UPDATE SanPham SET HinhAnh = N'https://img.ssensemedia.com/images/251799F127051_4/black-chuck-70-high-top-sneakers.jpg' WHERE MaSanPham = 8;  -- Converse Chuck 70 Cổ Điển
+UPDATE SanPham SET HinhAnh = N'https://media.sivasdescalzo.com/media/catalog/product/M/R/MR530CK_sivasdescalzo-New_Balance-530-1690534420-2.jpg?width=1080' WHERE MaSanPham = 9;  -- New Balance 530
+UPDATE SanPham SET HinhAnh = N'https://images.puma.com/image/upload/f_auto,q_auto,b_rgb:fafafa,w_2000,h_2000/global/390776/01/sv01/fnd/IND/fmt/png/RS-X-Efekt-PRM-Sneakers' WHERE MaSanPham = 10; -- Puma RS-X
+UPDATE SanPham SET HinhAnh = N'https://thumblr.uniid.it/product/330018/6e8901513c17.jpg' WHERE MaSanPham = 11; -- Nike Mercurial 15
+UPDATE SanPham SET HinhAnh = N'https://pos.nvncdn.com/80cfbf-41716/ps/content/20231222_6n3JhdDA.jpg' WHERE MaSanPham = 12; -- Nike LeBron 21
+UPDATE SanPham SET HinhAnh = N'https://clarks.com.au/cdn/shop/files/AW24_Wallabee_Scout_Dark_Brown_8547_72_dpi_nav.jpg?v=1726629911' WHERE MaSanPham = 13; -- Clarks Cao Cấp
+UPDATE SanPham SET HinhAnh = N'https://4aufa.vn/wp-content/uploads/2025/11/giay-tay-de-xop-cole-haan-lunargrand-chinh-hang-2hand.jpg' WHERE MaSanPham = 14; -- Cole Haan
+GO
+
+-- Kiểm tra lại kết quả sau khi UPDATE
+SELECT MaSanPham, TenSanPham, LEN(HinhAnh) AS DoDaiLink, HinhAnh
+FROM SanPham
+WHERE MaSanPham BETWEEN 1 AND 14
+ORDER BY MaSanPham;
 GO

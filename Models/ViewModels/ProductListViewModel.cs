@@ -20,7 +20,8 @@ namespace QL_ShopGiay.Models.ViewModels
         public string? NhanNoiBat { get; set; }
         public string? TuKhoa { get; set; }
         public string? SapXep { get; set; }
-
+        public int TrangHienTai { get; set; } = 1;
+        public int TongSoTrang { get; set; }
         public int TongSoSanPham { get; set; }
     }
 }
