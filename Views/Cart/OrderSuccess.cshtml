@@ -58,7 +58,7 @@
                                             <span class="text-muted">SKU: @(ct.BienTheSanPham?.MaSKU)</span>
                                         </td>
                                         <td class="text-center">Màu @(ct.BienTheSanPham?.MauSac?.TenMau) | Size @(ct.BienTheSanPham?.KichCo?.SoKichCo)</td>
-                                        <td class="text-center fw-bold">x@ct.SoLuong</td>
+                                        <td class="text-center fw-bold">x@(ct.SoLuong)</td>
                                         <td class="text-end">@ct.DonGia.ToString("N0")₫</td>
                                         <td class="text-end fw-bold">@((ct.SoLuong * ct.DonGia).ToString("N0"))₫</td>
                                     </tr>

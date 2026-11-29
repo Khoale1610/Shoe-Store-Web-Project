@@ -1,0 +1,201 @@
+﻿@model QL_ShopGiay.Models.ViewModels.ProfilePageViewModel
+@{
+    ViewData["Title"] = "HỒ SƠ CÁ NHÂN";
+}
+
+<div class="sb-breadcrumb-bar">
+    <div class="container py-3">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small text-uppercase">
+                <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">HOME</a></li>
+                <li class="breadcrumb-item active fw-bold text-dark" aria-current="page">HỒ SƠ CÁ NHÂN</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<section class="py-5">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div class="sb-section-header mb-0">
+                <h1 class="sb-section-title">HỒ SƠ CÁ NHÂN & ĐỔI MẬT KHẨU</h1>
+                <div class="sb-section-line"></div>
+            </div>
+            <a asp-controller="Account" asp-action="Orders" class="sb-btn sb-btn-black px-4">
+                LỊCH SỬ ĐƠN HÀNG
+            </a>
+        </div>
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="alert alert-danger rounded-0 small">
+                <div asp-validation-summary="ModelOnly" class="mb-0"></div>
+            </div>
+        }
+
+        <div class="row g-4">
+            <!-- Thông tin cá nhân -->
+            <div class="col-lg-6">
+                <div class="border bg-white p-4 p-md-5 h-100">
+                    <div class="mb-4 pb-3 border-bottom">
+                        <h4 class="sb-section-title mb-1">THÔNG TIN CÁ NHÂN</h4>
+                        <p class="text-muted small mb-0">Cập nhật họ tên, số điện thoại và địa chỉ nhận hàng mặc định</p>
+                    </div>
+
+                    <form asp-controller="Account" asp-action="UpdateProfile" method="post" novalidate>
+                        @Html.AntiForgeryToken()
+
+                        @if (!string.IsNullOrWhiteSpace(Model.Profile.Email))
+                        {
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-uppercase">EMAIL</label>
+                                <input type="text" class="form-control rounded-0 bg-light-gray" value="@Model.Profile.Email" readonly />
+                            </div>
+                        }
+
+                        <div class="mb-3">
+                            <label asp-for="Profile.HoTen" class="form-label small fw-bold text-uppercase">HỌ VÀ TÊN *</label>
+                            <input asp-for="Profile.HoTen" class="form-control rounded-0" placeholder="Nhập họ và tên" />
+                            <span asp-validation-for="Profile.HoTen" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Profile.SoDienThoai" class="form-label small fw-bold text-uppercase">SỐ ĐIỆN THOẠI *</label>
+                            <input asp-for="Profile.SoDienThoai" class="form-control rounded-0" placeholder="Nhập số điện thoại" />
+                            <span asp-validation-for="Profile.SoDienThoai" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="Profile.DiaChi" class="form-label small fw-bold text-uppercase">ĐỊA CHỈ NHẬN HÀNG MẶC ĐỊNH *</label>
+                            <textarea asp-for="Profile.DiaChi" rows="3" class="form-control rounded-0" placeholder="Số nhà, đường, Phường/Xã, Quận/Huyện, Tỉnh/TP"></textarea>
+                            <span asp-validation-for="Profile.DiaChi" class="text-danger small"></span>
+                        </div>
+
+                        <button type="submit" class="sb-btn sb-btn-black w-100">
+                            LƯU THÔNG TIN
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Đổi mật khẩu -->
+            <div class="col-lg-6">
+                <div class="border bg-white p-4 p-md-5 h-100">
+                    <div class="mb-4 pb-3 border-bottom">
+                        <h4 class="sb-section-title mb-1">ĐỔI MẬT KHẨU</h4>
+                        <p class="text-muted small mb-0">Xác nhận mật khẩu hiện tại trước khi thiết lập mật khẩu mới</p>
+                    </div>
+
+                    <form asp-controller="Account" asp-action="ChangePassword" method="post" novalidate>
+                        @Html.AntiForgeryToken()
+
+                        <div class="mb-3">
+                            <label asp-for="ChangePassword.CurrentPassword" class="form-label small fw-bold text-uppercase">MẬT KHẨU HIỆN TẠI *</label>
+                            <div class="input-group">
+                                <input asp-for="ChangePassword.CurrentPassword" id="profCurrentPass" type="password" class="form-control rounded-0" placeholder="Nhập mật khẩu hiện tại" />
+                                <button type="button"
+                                        class="btn btn-outline-secondary rounded-0 toggle-password-btn d-flex align-items-center justify-content-center px-3"
+                                        data-target="profCurrentPass"
+                                        aria-label="Hiện hoặc ẩn mật khẩu"
+                                        title="Hiện hoặc ẩn mật khẩu">
+                                    <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off d-none" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"></path>
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.85 21.85 0 0 1-2.16 3.19"></path>
+                                        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                            <span asp-validation-for="ChangePassword.CurrentPassword" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="ChangePassword.NewPassword" class="form-label small fw-bold text-uppercase">MẬT KHẨU MỚI (TỐI THIỂU 6 KÝ TỰ) *</label>
+                            <div class="input-group">
+                                <input asp-for="ChangePassword.NewPassword" id="profNewPass" type="password" class="form-control rounded-0" placeholder="Nhập mật khẩu mới" />
+                                <button type="button"
+                                        class="btn btn-outline-secondary rounded-0 toggle-password-btn d-flex align-items-center justify-content-center px-3"
+                                        data-target="profNewPass"
+                                        aria-label="Hiện hoặc ẩn mật khẩu"
+                                        title="Hiện hoặc ẩn mật khẩu">
+                                    <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off d-none" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"></path>
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.85 21.85 0 0 1-2.16 3.19"></path>
+                                        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                            <span asp-validation-for="ChangePassword.NewPassword" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="ChangePassword.ConfirmPassword" class="form-label small fw-bold text-uppercase">XÁC NHẬN MẬT KHẨU MỚI *</label>
+                            <div class="input-group">
+                                <input asp-for="ChangePassword.ConfirmPassword" id="profConfirmPass" type="password" class="form-control rounded-0" placeholder="Nhập lại mật khẩu mới" />
+                                <button type="button"
+                                        class="btn btn-outline-secondary rounded-0 toggle-password-btn d-flex align-items-center justify-content-center px-3"
+                                        data-target="profConfirmPass"
+                                        aria-label="Hiện hoặc ẩn mật khẩu"
+                                        title="Hiện hoặc ẩn mật khẩu">
+                                    <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg class="icon-eye-off d-none" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"></path>
+                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.85 21.85 0 0 1-2.16 3.19"></path>
+                                        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                                        <line x1="1" y1="1" x2="23" y2="23"></line>
+                                    </svg>
+                                </button>
+                            </div>
+                            <span asp-validation-for="ChangePassword.ConfirmPassword" class="text-danger small"></span>
+                        </div>
+
+                        <button type="submit" class="sb-btn sb-btn-red w-100">
+                            CẬP NHẬT MẬT KHẨU
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.querySelectorAll('.toggle-password-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var targetId = this.getAttribute('data-target');
+                var input = document.getElementById(targetId);
+                if (!input) return;
+
+                var isHidden = input.type === 'password';
+                input.type = isHidden ? 'text' : 'password';
+
+                var eyeOpen = this.querySelector('.icon-eye');
+                var eyeOff = this.querySelector('.icon-eye-off');
+                if (eyeOpen && eyeOff) {
+                    eyeOpen.classList.toggle('d-none', isHidden);
+                    eyeOff.classList.toggle('d-none', !isHidden);
+                }
+            });
+        });
+    </script>
+}
