@@ -16,9 +16,14 @@
 
 <section class="py-5">
     <div class="container">
-        <div class="sb-section-header mb-4">
-            <h1 class="sb-section-title">LỊCH SỬ ĐƠN HÀNG CỦA TÔI</h1>
-            <div class="sb-section-line"></div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div class="sb-section-header mb-0">
+                <h1 class="sb-section-title">LỊCH SỬ ĐƠN HÀNG CỦA TÔI</h1>
+                <div class="sb-section-line"></div>
+            </div>
+            <a asp-controller="Account" asp-action="Profile" class="sb-btn sb-btn-black px-4">
+                HỒ SƠ CÁ NHÂN
+            </a>
         </div>
 
         @if (!Model.Any())
@@ -47,6 +52,17 @@
                                 <span class="sb-badge-sale" style="background-color: @(hd.TrangThai == "Hoàn thành" ? "#16a34a" : hd.TrangThai == "Đã hủy" ? "#888" : "#E51937");">
                                     @hd.TrangThai.ToUpper()
                                 </span>
+
+                                @if (string.Equals(hd.TrangThai?.Trim(), "Chờ xác nhận", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-danger rounded-0 fw-bold btn-open-cancel-modal"
+                                            data-order-id="@hd.MaHoaDon"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#cancelOrderModal">
+                                        HỦY ĐƠN HÀNG
+                                    </button>
+                                }
                             </div>
                         </div>
 
@@ -62,7 +78,7 @@
                                         <div>
                                             <div class="fw-bold small text-dark">@(ct.BienTheSanPham?.SanPham?.TenSanPham)</div>
                                             <div class="small text-muted">
-                                                Màu: @(ct.BienTheSanPham?.MauSac?.TenMau) | Size: @(ct.BienTheSanPham?.KichCo?.SoKichCo) | SL: x@ct.SoLuong
+                                                Màu: @(ct.BienTheSanPham?.MauSac?.TenMau) | Size: @(ct.BienTheSanPham?.KichCo?.SoKichCo) | SL: x@(ct.SoLuong)
                                             </div>
                                         </div>
                                     </div>
@@ -89,3 +105,38 @@
         }
     </div>
 </section>
+
+<!-- Modal xác nhận hủy đơn hàng -->
+<div class="modal fade" id="cancelOrderModal" tabindex="-1" aria-labelledby="cancelOrderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-0 border">
+            <div class="modal-header bg-light-gray rounded-0">
+                <h5 class="modal-title fw-bold text-uppercase small" id="cancelOrderModalLabel">XÁC NHẬN HỦY ĐƠN HÀNG</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body small">
+                Bạn có chắc chắn muốn hủy đơn hàng <strong id="cancelOrderCode">#</strong> không? Số lượng tồn kho sẽ được hoàn lại.
+            </div>
+            <div class="modal-footer rounded-0">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-0" data-bs-dismiss="modal">KHÔNG, GIỮ ĐƠN</button>
+                <form id="cancelOrderForm" asp-controller="Account" asp-action="CancelOrder" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="cancelOrderIdInput" value="" />
+                    <button type="submit" class="btn btn-sm btn-danger rounded-0 fw-bold">XÁC NHẬN HỦY</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.btn-open-cancel-modal').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var orderId = this.getAttribute('data-order-id');
+                document.getElementById('cancelOrderCode').textContent = '#' + orderId;
+                document.getElementById('cancelOrderIdInput').value = orderId;
+            });
+        });
+    </script>
+}
