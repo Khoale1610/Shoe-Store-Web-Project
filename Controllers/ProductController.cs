@@ -15,6 +15,7 @@ namespace QL_ShopGiay.Controllers
         }
 
         // Danh sách sản phẩm + Bộ lọc + Tìm kiếm
+        // Danh sách sản phẩm + Bộ lọc + Tìm kiếm + Phân trang
         public async Task<IActionResult> Index(
             int? maDanhMuc,
             string? mucGia,
@@ -23,8 +24,11 @@ namespace QL_ShopGiay.Controllers
             string? gioiTinh,
             string? nhanNoiBat,
             string? tuKhoa,
-            string? sapXep)
+            string? sapXep,
+            int page = 1)
         {
+            const int pageSize = 8; // Có thể đổi thành 12 sản phẩm/trang
+
             var danhMucCha = await _context.DanhMucs
                 .Include(d => d.DanhMucCons)
                 .Where(d => d.MaDanhMucCha == null)
@@ -139,9 +143,25 @@ namespace QL_ShopGiay.Controllers
                 _ => products.OrderByDescending(s => s.MaSanPham).ToList()
             };
 
+            int tongSoSanPham = products.Count;
+            int tongSoTrang = (int)Math.Ceiling((double)tongSoSanPham / pageSize);
+
+            if (page < 1)
+            {
+                page = 1;
+            }
+            if (tongSoTrang > 0 && page > tongSoTrang)
+            {
+                page = tongSoTrang;
+            }
+
+            var pagedProducts = tongSoSanPham == 0
+                ? new List<QL_ShopGiay.Models.Entities.SanPham>()
+                : products.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
             var vm = new ProductListViewModel
             {
-                SanPhams = products,
+                SanPhams = pagedProducts,
                 DanhMucCha = danhMucCha,
                 ThuongHieus = thuongHieus,
                 KichCos = kichCos,
@@ -155,7 +175,9 @@ namespace QL_ShopGiay.Controllers
                 NhanNoiBat = nhanNoiBat,
                 TuKhoa = tuKhoa,
                 SapXep = sapXep,
-                TongSoSanPham = products.Count
+                TongSoSanPham = tongSoSanPham,
+                TrangHienTai = page,
+                TongSoTrang = tongSoTrang
             };
 
             return View(vm);

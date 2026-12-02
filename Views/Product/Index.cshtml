@@ -163,6 +163,7 @@
 
                     <input type="hidden" name="nhanNoiBat" value="@Model.NhanNoiBat" />
                     <input type="hidden" name="sapXep" id="hiddenSapXep" value="@Model.SapXep" />
+                    <input type="hidden" name="page" id="hiddenPage" value="1" />
                 </form>
             </div>
 
@@ -193,13 +194,74 @@
                 @if (Model.SanPhams.Any())
                 {
                     <div class="row g-3 g-md-4">
-                        @foreach (var item in Model.SanPhams)
+                        @foreach (var item in Model.SanPhams)   
                         {
                             <div class="col-6 col-md-4">
                                 <partial name="_ProductCard" model="item" />
                             </div>
                         }
                     </div>
+
+                    @if (Model.TongSoTrang > 1)
+                    {
+                        <nav aria-label="Phân trang sản phẩm" class="mt-5">
+                            <ul class="pagination justify-content-center flex-wrap gap-1">
+                                @{
+                                    object BuildRouteValues(int targetPage) => new
+                                    {
+                                        page = targetPage,
+                                        maDanhMuc = Model.MaDanhMuc,
+                                        mucGia = Model.MucGia,
+                                        thuongHieu = Model.ThuongHieu,
+                                        kichCo = Model.KichCo,
+                                        gioiTinh = Model.GioiTinh,
+                                        nhanNoiBat = Model.NhanNoiBat,
+                                        tuKhoa = Model.TuKhoa,
+                                        sapXep = Model.SapXep
+                                    };
+                                }
+
+                                <!-- Trang trước -->
+                                <li class="page-item @(Model.TrangHienTai <= 1 ? "disabled" : "")">
+                                    @if (Model.TrangHienTai <= 1)
+                                    {
+                                        <span class="page-link rounded-0">Trang trước</span>
+                                    }
+                                    else
+                                    {
+                                        <a class="page-link rounded-0 text-dark" href="@Url.Action("Index", "Product", BuildRouteValues(Model.TrangHienTai - 1))">
+                                            Trang trước
+                                        </a>
+                                    }
+                                </li>
+
+                                <!-- Danh sách số trang -->
+                                @for (int i = 1; i <= Model.TongSoTrang; i++)
+                                {
+                                    <li class="page-item @(i == Model.TrangHienTai ? "active" : "")">
+                                        <a class="page-link rounded-0 @(i == Model.TrangHienTai ? "bg-dark border-dark text-white fw-bold" : "text-dark")"
+                                           href="@Url.Action("Index", "Product", BuildRouteValues(i))">
+                                            @i
+                                        </a>
+                                    </li>
+                                }
+
+                                <!-- Trang sau -->
+                                <li class="page-item @(Model.TrangHienTai >= Model.TongSoTrang ? "disabled" : "")">
+                                    @if (Model.TrangHienTai >= Model.TongSoTrang)
+                                    {
+                                        <span class="page-link rounded-0">Trang sau</span>
+                                    }
+                                    else
+                                    {
+                                        <a class="page-link rounded-0 text-dark" href="@Url.Action("Index", "Product", BuildRouteValues(Model.TrangHienTai + 1))">
+                                            Trang sau
+                                        </a>
+                                    }
+                                </li>
+                            </ul>
+                        </nav>
+                    }
                 }
                 else
                 {

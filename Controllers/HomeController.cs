@@ -65,5 +65,23 @@ namespace QL_ShopGiay.Controllers
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
+
+        public IActionResult SizeGuide()
+        {
+            ViewData["Title"] = "Hướng dẫn chọn Size giày";
+            return View();
+        }
+
+        public IActionResult Policy()
+        {
+            ViewData["Title"] = "Chính sách đổi trả & Bảo hành 365 ngày";
+            return View();
+        }
+
+        public IActionResult About()
+        {
+            ViewData["Title"] = "Giới thiệu cửa hàng";
+            return View();
+        }
     }
 }
