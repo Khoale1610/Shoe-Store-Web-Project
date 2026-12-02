@@ -48,6 +48,7 @@ namespace QL_ShopGiay.Data
 
                 if (!needsSeed)
                 {
+                    EnsureVariantImagesSchemaAndSeed(context, logger);
                     return;
                 }
 
@@ -95,10 +96,82 @@ namespace QL_ShopGiay.Data
                 }
 
                 logger.LogInformation("Đã tự động tạo Database QL_ShopGiay và nạp đầy đủ 14 đôi giày, 75 biến thể, 14 danh mục, 4 mã giảm giá thành công!");
+                EnsureVariantImagesSchemaAndSeed(context, logger);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Lỗi khi tự động khởi tạo CSDL QL_ShopGiay từ database.sql.");
+            }
+        }
+
+        /// <summary>
+        /// Đảm bảo cột HinhAnh tồn tại trên bảng BienTheSanPham cho cả DB đã tạo từ trước,
+        /// đồng thời gán ảnh mẫu theo màu sắc nếu chưa có biến thể nào có ảnh riêng.
+        /// </summary>
+        private static void EnsureVariantImagesSchemaAndSeed(ShopGiayDbContext context, ILogger logger)
+        {
+            try
+            {
+                context.Database.ExecuteSqlRaw(@"
+                    IF COL_LENGTH('dbo.BienTheSanPham', 'HinhAnh') IS NULL
+                    BEGIN
+                        ALTER TABLE dbo.BienTheSanPham ADD HinhAnh NVARCHAR(MAX) NULL;
+                    END
+                ");
+
+                if (context.BienTheSanPhams.Any(b => b.HinhAnh != null && b.HinhAnh != ""))
+                {
+                    return;
+                }
+
+                var colorImageMap = new Dictionary<int, string>
+                {
+                    [1] = "https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=80",
+                    [2] = "https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=900&q=80",
+                    [3] = "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80",
+                    [4] = "https://images.unsplash.com/photo-1579338559194-a162d19bf842?auto=format&fit=crop&w=900&q=80",
+                    [5] = "https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=900&q=80",
+                    [6] = "https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=900&q=80",
+                    [7] = "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&w=900&q=80",
+                    [8] = "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=900&q=80"
+                };
+
+                var products = context.SanPhams
+                    .Include(s => s.BienTheSanPhams)
+                    .ToList();
+
+                foreach (var sp in products)
+                {
+                    if (!sp.BienTheSanPhams.Any()) continue;
+
+                    var firstVariantColorId = sp.BienTheSanPhams
+                        .OrderBy(b => b.MaBienThe)
+                        .Select(b => b.MaMau)
+                        .First();
+
+                    foreach (var bt in sp.BienTheSanPhams)
+                    {
+                        if (bt.MaMau == firstVariantColorId && !string.IsNullOrWhiteSpace(sp.HinhAnh))
+                        {
+                            bt.HinhAnh = sp.HinhAnh;
+                        }
+                        else if (colorImageMap.TryGetValue(bt.MaMau, out var img))
+                        {
+                            bt.HinhAnh = img;
+                        }
+                        else
+                        {
+                            bt.HinhAnh = sp.HinhAnh;
+                        }
+                    }
+                }
+
+                context.SaveChanges();
+                logger.LogInformation("Đã bổ sung cột HinhAnh cho BienTheSanPham và gán ảnh mẫu theo màu sắc.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Không thể tự động cập nhật HinhAnh cho BienTheSanPham.");
             }
         }
     }

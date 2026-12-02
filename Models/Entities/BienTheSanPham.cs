@@ -23,6 +23,8 @@ namespace QL_ShopGiay.Models.Entities
         [StringLength(100)]
         public string? MaSKU { get; set; }
 
+        public string? HinhAnh { get; set; }
+
         [ForeignKey("MaSanPham")]
         public virtual SanPham? SanPham { get; set; }
 

@@ -1,0 +1,203 @@
+@model AdminStaffListViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "QUẢN LÝ NHÂN VIÊN & PHÂN QUYỀN";
+}
+
+<!-- 1. Thẻ KPI tài khoản Quản trị -->
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+        <div class="adm-kpi-card accent-black h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">TỔNG TÀI KHOẢN QUẢN TRỊ</span>
+                <span class="adm-kpi-icon is-black"><i class="bi bi-person-badge-fill"></i></span>
+            </div>
+            <div class="adm-kpi-number">@Model.TongTaiKhoan TÀI KHOẢN</div>
+            <div class="adm-kpi-foot">Bảng QuanTriVien trong hệ thống</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="adm-kpi-card accent-red h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">SUPERADMIN</span>
+                <span class="adm-kpi-icon is-red"><i class="bi bi-shield-fill-check"></i></span>
+            </div>
+            <div class="adm-kpi-number text-sale">@Model.SoSuperAdmin TÀI KHOẢN</div>
+            <div class="adm-kpi-foot">Toàn quyền thêm / khóa / mở khóa</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="adm-kpi-card accent-black h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">NHÂN VIÊN (NHANVIEN)</span>
+                <span class="adm-kpi-icon is-black"><i class="bi bi-people-fill"></i></span>
+            </div>
+            <div class="adm-kpi-number">@Model.SoNhanVien TÀI KHOẢN</div>
+            <div class="adm-kpi-foot">Vận hành đơn hàng, sản phẩm</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="adm-kpi-card accent-red h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">TRẠNG THÁI HOẠT ĐỘNG</span>
+                <span class="adm-kpi-icon is-red"><i class="bi bi-lock-fill"></i></span>
+            </div>
+            <div class="adm-kpi-number">@Model.SoDangHoatDong MỞ / <span class="text-sale">@Model.SoBiKhoa KHÓA</span></div>
+            <div class="adm-kpi-foot">Tài khoản bị khóa không thể đăng nhập</div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Cảnh báo phân quyền nếu tài khoản hiện tại không phải SuperAdmin -->
+@if (!Model.IsCurrentSuperAdmin)
+{
+    <div class="alert alert-warning rounded-0 border-dark d-flex align-items-center gap-2 mb-3 small">
+        <i class="bi bi-shield-exclamation fs-5 text-sale"></i>
+        <div>
+            <strong>CHẾ ĐỘ CHỈ XEM (PHÂN QUYỀN):</strong> Bạn đang đăng nhập với vai trò <strong>NhanVien</strong>.
+            Chỉ tài khoản có <strong>VaiTro = 'SuperAdmin'</strong> mới được phép thêm mới hoặc khóa/mở khóa tài khoản <strong>NhanVien</strong>.
+        </div>
+    </div>
+}
+
+<!-- 3. Thanh lọc & Nút Thêm Nhân viên (Chỉ hiện với SuperAdmin) -->
+<div class="adm-panel p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <form asp-controller="Admin" asp-action="Staff" method="get" class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+        <div style="width: 280px; max-width: 100%;">
+            <input type="text" name="tuKhoa" value="@Model.TuKhoa" class="adm-input" placeholder="Tìm username, họ tên, email, SĐT..." />
+        </div>
+        <select name="vaiTro" class="adm-select" style="width: 200px;" onchange="this.form.submit()">
+            <option value="">— TẤT CẢ VAI TRÒ —</option>
+            <option value="SuperAdmin" selected="@(Model.VaiTroFilter == "SuperAdmin")">SuperAdmin</option>
+            <option value="NhanVien" selected="@(Model.VaiTroFilter == "NhanVien")">NhanVien</option>
+        </select>
+        <button type="submit" class="adm-btn adm-btn-black px-3">LỌC</button>
+        @if (!string.IsNullOrWhiteSpace(Model.TuKhoa) || !string.IsNullOrWhiteSpace(Model.VaiTroFilter))
+        {
+            <a asp-controller="Admin" asp-action="Staff" class="adm-btn adm-btn-outline px-3">XÓA LỌC</a>
+        }
+    </form>
+
+    @if (Model.IsCurrentSuperAdmin)
+    {
+        <a asp-controller="Admin" asp-action="CreateStaff" class="adm-btn adm-btn-red">
+            <i class="bi bi-person-plus-fill me-2"></i>THÊM NHÂN VIÊN MỚI
+        </a>
+    }
+    else
+    {
+        <span class="adm-badge adm-badge-gray py-2 px-3">
+            <i class="bi bi-lock me-1"></i>CHỈ SUPERADMIN ĐƯỢC PHÉP THÊM / KHÓA
+        </span>
+    }
+</div>
+
+<!-- 4. Bảng Danh sách Tài khoản Quản trị & Nhân viên -->
+<div class="adm-panel">
+    <div class="table-responsive">
+        <table class="table adm-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 75px;">MÃ</th>
+                    <th>TÀI KHOẢN &amp; HỌ TÊN</th>
+                    <th>LIÊN HỆ</th>
+                    <th class="text-center">VAI TRÒ</th>
+                    <th class="text-center">ĐƠN ĐÃ DUYỆT</th>
+                    <th>NGÀY TẠO</th>
+                    <th class="text-center">TRẠNG THÁI</th>
+                    <th class="text-end" style="width: 185px;">PHÂN QUYỀN / THAO TÁC</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.StaffMembers.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            Không tìm thấy tài khoản quản trị nào phù hợp.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var nv in Model.StaffMembers)
+                    {
+                        bool isSuperAdminRow = string.Equals(nv.VaiTro, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
+                        bool isCurrentRow = nv.MaAdmin == Model.CurrentAdminId;
+                        bool canToggle = Model.IsCurrentSuperAdmin && !isSuperAdminRow && !isCurrentRow;
+
+                        <tr>
+                            <td class="fw-extrabold">#@nv.MaAdmin</td>
+                            <td>
+                                <div class="fw-bold text-dark">
+                                    @nv.HoTen
+                                    @if (isCurrentRow)
+                                    {
+                                        <span class="adm-badge adm-badge-outline ms-1">BẠN</span>
+                                    }
+                                </div>
+                                <div class="small text-muted font-monospace">@@@nv.TenDangNhap</div>
+                            </td>
+                            <td>
+                                <div class="small text-dark">@(string.IsNullOrWhiteSpace(nv.Email) ? "—" : nv.Email)</div>
+                                <div class="small text-muted">@(string.IsNullOrWhiteSpace(nv.SoDienThoai) ? "—" : nv.SoDienThoai)</div>
+                            </td>
+                            <td class="text-center">
+                                @if (isSuperAdminRow)
+                                {
+                                    <span class="adm-badge adm-badge-red">SUPERADMIN</span>
+                                }
+                                else
+                                {
+                                    <span class="adm-badge adm-badge-black">NHANVIEN</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <span class="adm-badge adm-badge-gray">@nv.SoDonDaDuyet ĐƠN</span>
+                            </td>
+                            <td class="small text-muted">@nv.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-center">
+                                @if (nv.TrangThai)
+                                {
+                                    <span class="adm-badge adm-badge-black">ĐANG HOẠT ĐỘNG</span>
+                                }
+                                else
+                                {
+                                    <span class="adm-badge adm-badge-red">ĐÃ BỊ KHÓA</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (canToggle)
+                                {
+                                    <form asp-controller="Admin" asp-action="ToggleStaffStatus" asp-route-id="@nv.MaAdmin" method="post"
+                                          onsubmit="return confirm('@(nv.TrangThai ? $"Xác nhận KHÓA tài khoản nhân viên [{nv.TenDangNhap}]?" : $"Xác nhận MỞ KHÓA tài khoản nhân viên [{nv.TenDangNhap}]?")');">
+                                        @Html.AntiForgeryToken()
+                                        @if (nv.TrangThai)
+                                        {
+                                            <button type="submit" class="adm-action-btn adm-action-delete">
+                                                <i class="bi bi-lock-fill"></i> KHÓA TÀI KHOẢN
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="submit" class="adm-action-btn adm-action-edit">
+                                                <i class="bi bi-unlock-fill"></i> MỞ KHÓA
+                                            </button>
+                                        }
+                                    </form>
+                                }
+                                else if (isSuperAdminRow)
+                                {
+                                    <span class="adm-badge adm-badge-outline">TÀI KHOẢN GỐC</span>
+                                }
+                                else
+                                {
+                                    <span class="adm-badge adm-badge-gray">CHỈ XEM</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

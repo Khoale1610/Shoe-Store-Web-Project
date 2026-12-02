@@ -76,6 +76,7 @@ CREATE TABLE BienTheSanPham (
     SoLuongTon INT NOT NULL DEFAULT 0,
     GiaBan DECIMAL(18, 2) NOT NULL,
     MaSKU NVARCHAR(100) UNIQUE,
+    HinhAnh NVARCHAR(MAX) NULL,
     CONSTRAINT UQ_BienThe UNIQUE (MaSanPham, MaMau, MaKichCo),
     FOREIGN KEY (MaSanPham) REFERENCES SanPham(MaSanPham) ON DELETE CASCADE,
     FOREIGN KEY (MaMau) REFERENCES MauSac(MaMau),
@@ -395,6 +396,36 @@ UPDATE SanPham SET HinhAnh = N'https://thumblr.uniid.it/product/330018/6e8901513
 UPDATE SanPham SET HinhAnh = N'https://pos.nvncdn.com/80cfbf-41716/ps/content/20231222_6n3JhdDA.jpg' WHERE MaSanPham = 12; -- Nike LeBron 21
 UPDATE SanPham SET HinhAnh = N'https://clarks.com.au/cdn/shop/files/AW24_Wallabee_Scout_Dark_Brown_8547_72_dpi_nav.jpg?v=1726629911' WHERE MaSanPham = 13; -- Clarks Cao Cấp
 UPDATE SanPham SET HinhAnh = N'https://4aufa.vn/wp-content/uploads/2025/11/giay-tay-de-xop-cole-haan-lunargrand-chinh-hang-2hand.jpg' WHERE MaSanPham = 14; -- Cole Haan
+GO
+
+-- Cập nhật ảnh mẫu theo từng màu sắc cho bảng BienTheSanPham
+UPDATE b
+SET b.HinhAnh = CASE b.MaMau
+    WHEN 1 THEN N'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=80'
+    WHEN 2 THEN N'https://images.unsplash.com/photo-1608231387042-66d1773070a5?auto=format&fit=crop&w=900&q=80'
+    WHEN 3 THEN N'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80'
+    WHEN 4 THEN N'https://images.unsplash.com/photo-1579338559194-a162d19bf842?auto=format&fit=crop&w=900&q=80'
+    WHEN 5 THEN N'https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=900&q=80'
+    WHEN 6 THEN N'https://images.unsplash.com/photo-1539185441755-769473a23570?auto=format&fit=crop&w=900&q=80'
+    WHEN 7 THEN N'https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&w=900&q=80'
+    WHEN 8 THEN N'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=900&q=80'
+    ELSE s.HinhAnh
+END
+FROM BienTheSanPham b
+INNER JOIN SanPham s ON b.MaSanPham = s.MaSanPham;
+
+-- Giữ màu chính đầu tiên của mỗi sản phẩm đồng bộ với ảnh đại diện sản phẩm
+WITH FirstColor AS (
+    SELECT MaSanPham, MIN(MaMau) AS PrimaryColorId
+    FROM BienTheSanPham
+    GROUP BY MaSanPham
+)
+UPDATE b
+SET b.HinhAnh = s.HinhAnh
+FROM BienTheSanPham b
+INNER JOIN SanPham s ON b.MaSanPham = s.MaSanPham
+INNER JOIN FirstColor fc ON b.MaSanPham = fc.MaSanPham AND b.MaMau = fc.PrimaryColorId
+WHERE s.HinhAnh IS NOT NULL AND LTRIM(RTRIM(s.HinhAnh)) <> N'';
 GO
 
 -- Kiểm tra lại kết quả sau khi UPDATE

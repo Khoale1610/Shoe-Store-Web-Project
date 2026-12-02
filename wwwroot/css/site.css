@@ -928,6 +928,47 @@ h1, h2, h3, h4, h5, h6,
     aspect-ratio: 1 / 1;
     object-fit: cover;
     display: block;
+    transition: opacity 0.2s ease;
+}
+
+.sb-variant-thumb-btn {
+    width: 86px;
+    padding: 4px;
+    background-color: var(--sb-white);
+    border: 1px solid var(--sb-border-mid);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+}
+
+.sb-variant-thumb-btn:hover {
+    border-color: var(--sb-black);
+}
+
+.sb-variant-thumb-btn.active {
+    border: 2px solid var(--sb-black);
+}
+
+.sb-variant-thumb-btn img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    background-color: var(--sb-card-bg);
+    display: block;
+}
+
+.sb-variant-thumb-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--sb-black);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .sb-detail-brand {
@@ -1790,5 +1831,158 @@ h1, h2, h3, h4, h5, h6,
 
     .adm-sidebar.show {
         transform: translateX(0);
+    }
+}
+
+/* =========================================================================
+   10. ADMIN PAGINATION & PRINT STYLESHEET (@media print)
+   ========================================================================= */
+.adm-pagination-bar {
+    padding: 14px 20px;
+    border-top: 1px solid #e4e4e7;
+    background-color: #fafafa;
+}
+
+.adm-pagination-info {
+    font-size: 12px;
+    color: #52525b;
+    font-weight: 500;
+}
+
+.adm-pagination .adm-page-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #111111;
+    background-color: #ffffff;
+    border: 1px solid #d4d4d8;
+    border-radius: 2px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.adm-pagination .adm-page-link:hover {
+    border-color: #111111;
+    background-color: #111111;
+    color: #ffffff;
+}
+
+.adm-pagination .page-item.active .adm-page-link {
+    background-color: #111111;
+    border-color: #111111;
+    color: #ffffff;
+}
+
+.adm-pagination .page-item.disabled .adm-page-link {
+    color: #a1a1aa;
+    background-color: #f4f4f5;
+    border-color: #e4e4e7;
+    pointer-events: none;
+}
+
+.adm-variant-table input.adm-input {
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.print-only {
+    display: none;
+}
+
+@media print {
+    @page {
+        size: A4;
+        margin: 12mm;
+    }
+
+    .adm-sidebar,
+    .adm-sidebar.d-flex,
+    .adm-topbar,
+    .adm-topbar.d-flex,
+    .adm-footer,
+    .adm-footer.d-flex,
+    .toast-container,
+    .no-print,
+    .no-print.d-flex {
+        display: none !important;
+    }
+
+    .adm-body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        font-size: 12px;
+    }
+
+    .adm-wrapper,
+    .adm-wrapper.d-flex {
+        display: block !important;
+        min-height: auto !important;
+    }
+
+    .adm-main {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .adm-main > main {
+        padding: 0 !important;
+    }
+
+    .print-only {
+        display: block !important;
+    }
+
+    .print-full-width {
+        width: 100% !important;
+        max-width: 100% !important;
+        flex: 0 0 100% !important;
+    }
+
+    .adm-panel {
+        border: 1px solid #111111 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+
+    .adm-panel-head {
+        background-color: #f4f4f5 !important;
+        border-bottom: 1px solid #111111 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .table-responsive {
+        overflow: visible !important;
+    }
+
+    .adm-table thead th {
+        background-color: #111111 !important;
+        color: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .adm-badge {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .print-invoice-header {
+        border-bottom: 2px solid #111111;
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+    }
+
+    .print-invoice-sign {
+        margin-top: 28px;
+        page-break-inside: avoid;
     }
 }

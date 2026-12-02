@@ -1,0 +1,100 @@
+@model AdminPaginationViewModel
+@{
+    int totalPages = Model.TotalPages;
+    int currentPage = Math.Clamp(Model.CurrentPage, 1, totalPages);
+    int startItem = Model.TotalItems == 0 ? 0 : (currentPage - 1) * Model.PageSize + 1;
+    int endItem = Math.Min(currentPage * Model.PageSize, Model.TotalItems);
+
+    string BuildPageUrl(int targetPage)
+    {
+        var routeDict = new RouteValueDictionary();
+        if (Model.RouteValues != null)
+        {
+            foreach (var kv in Model.RouteValues)
+            {
+                if (!string.IsNullOrWhiteSpace(kv.Value))
+                {
+                    routeDict[kv.Key] = kv.Value;
+                }
+            }
+        }
+        routeDict["page"] = targetPage;
+        return Url.Action(Model.ActionName, "Admin", routeDict) ?? "#";
+    }
+
+    int windowStart = Math.Max(1, currentPage - 2);
+    int windowEnd = Math.Min(totalPages, currentPage + 2);
+    if (windowEnd - windowStart < 4)
+    {
+        if (windowStart == 1)
+        {
+            windowEnd = Math.Min(totalPages, windowStart + 4);
+        }
+        else if (windowEnd == totalPages)
+        {
+            windowStart = Math.Max(1, windowEnd - 4);
+        }
+    }
+}
+
+@if (Model.TotalItems > 0)
+{
+    <div class="adm-pagination-bar d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="adm-pagination-info">
+            Hiển thị <strong>@startItem</strong>–<strong>@endItem</strong> trên tổng số <strong>@Model.TotalItems</strong> @Model.ItemLabel
+            <span class="text-muted ms-1">(Trang @currentPage / @totalPages)</span>
+        </div>
+
+        @if (totalPages > 1)
+        {
+            <nav aria-label="Phân trang quản trị">
+                <ul class="pagination adm-pagination mb-0 flex-wrap gap-1">
+                    <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                        <a class="adm-page-link" href="@(currentPage <= 1 ? "#" : BuildPageUrl(currentPage - 1))" aria-label="Trang trước">
+                            <i class="bi bi-chevron-left me-1"></i>TRƯỚC
+                        </a>
+                    </li>
+
+                    @if (windowStart > 1)
+                    {
+                        <li class="page-item">
+                            <a class="adm-page-link" href="@BuildPageUrl(1)">1</a>
+                        </li>
+                        @if (windowStart > 2)
+                        {
+                            <li class="page-item disabled">
+                                <span class="adm-page-link">...</span>
+                            </li>
+                        }
+                    }
+
+                    @for (int i = windowStart; i <= windowEnd; i++)
+                    {
+                        <li class="page-item @(i == currentPage ? "active" : "")">
+                            <a class="adm-page-link" href="@BuildPageUrl(i)">@i</a>
+                        </li>
+                    }
+
+                    @if (windowEnd < totalPages)
+                    {
+                        @if (windowEnd < totalPages - 1)
+                        {
+                            <li class="page-item disabled">
+                                <span class="adm-page-link">...</span>
+                            </li>
+                        }
+                        <li class="page-item">
+                            <a class="adm-page-link" href="@BuildPageUrl(totalPages)">@totalPages</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                        <a class="adm-page-link" href="@(currentPage >= totalPages ? "#" : BuildPageUrl(currentPage + 1))" aria-label="Trang sau">
+                            SAU<i class="bi bi-chevron-right ms-1"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </div>
+}

@@ -1,0 +1,150 @@
+@model AdminCustomerListViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "QUẢN LÝ KHÁCH HÀNG";
+}
+
+<!-- 1. Thẻ KPI tổng quan Khách hàng -->
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="adm-kpi-card accent-black h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">TỔNG KHÁCH HÀNG THÀNH VIÊN</span>
+                <span class="adm-kpi-icon is-black"><i class="bi bi-people-fill"></i></span>
+            </div>
+            <div class="adm-kpi-number">@Model.TongKhachHangHeThong TÀI KHOẢN</div>
+            <div class="adm-kpi-foot">Đã đăng ký trên hệ thống StrideLab</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="adm-kpi-card accent-red h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">ĐƠN HÀNG TỪ THÀNH VIÊN</span>
+                <span class="adm-kpi-icon is-red"><i class="bi bi-bag-check-fill"></i></span>
+            </div>
+            <div class="adm-kpi-number text-sale">@Model.TongDonTuKhachThanhVien ĐƠN</div>
+            <div class="adm-kpi-foot">Tổng số đơn hàng liên kết tài khoản</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="adm-kpi-card accent-black h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">TỔNG CHI TIÊU THÀNH VIÊN</span>
+                <span class="adm-kpi-icon is-black"><i class="bi bi-cash-stack"></i></span>
+            </div>
+            <div class="adm-kpi-number text-sale">@Model.TongChiTieuHeThong.ToString("N0")₫</div>
+            <div class="adm-kpi-foot">Không tính các đơn hàng đã hủy</div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Thanh tìm kiếm Khách hàng -->
+<div class="adm-panel p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <form asp-controller="Admin" asp-action="Customers" method="get" class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+        <div style="width: 340px; max-width: 100%;">
+            <input type="text" name="tuKhoa" value="@Model.TuKhoa" class="adm-input" placeholder="Tìm theo mã KH, họ tên, email, SĐT, địa chỉ..." />
+        </div>
+        <button type="submit" class="adm-btn adm-btn-black px-3">
+            <i class="bi bi-search me-1"></i>TÌM KIẾM
+        </button>
+        @if (!string.IsNullOrWhiteSpace(Model.TuKhoa))
+        {
+            <a asp-controller="Admin" asp-action="Customers" class="adm-btn adm-btn-outline px-3">XÓA LỌC</a>
+        }
+    </form>
+
+    <div class="small text-muted fw-semibold">
+        HIỂN THỊ <strong class="text-dark">@Model.Pagination.TotalItems</strong> KHÁCH HÀNG
+    </div>
+</div>
+
+<!-- 3. Bảng Danh sách Khách hàng -->
+<div class="adm-panel">
+    <div class="table-responsive">
+        <table class="table adm-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 80px;">MÃ KH</th>
+                    <th>KHÁCH HÀNG</th>
+                    <th>LIÊN HỆ &amp; ĐỊA CHỈ</th>
+                    <th class="text-center">TỔNG ĐƠN ĐÃ ĐẶT</th>
+                    <th class="text-end">TỔNG CHI TIÊU</th>
+                    <th>ĐƠN GẦN NHẤT</th>
+                    <th class="text-end" style="width: 195px;">THAO TÁC</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Customers.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            Không tìm thấy khách hàng nào phù hợp.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var kh in Model.Customers)
+                    {
+                        <tr>
+                            <td class="fw-extrabold">#@kh.MaKhachHang</td>
+                            <td>
+                                <div class="fw-bold text-dark">@kh.HoTen</div>
+                                <div class="small text-muted">@kh.Email</div>
+                                <div class="small text-muted" style="font-size: 11px;">Đăng ký: @kh.NgayTao.ToString("dd/MM/yyyy")</div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-dark small"><i class="bi bi-telephone me-1"></i>@kh.SoDienThoai</div>
+                                <div class="small text-muted text-truncate" style="max-width: 240px;" title="@kh.DiaChi">
+                                    @(string.IsNullOrWhiteSpace(kh.DiaChi) ? "Chưa cập nhật địa chỉ" : kh.DiaChi)
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="mb-1">
+                                    <span class="adm-badge @(kh.TongSoDon > 0 ? "adm-badge-black" : "adm-badge-gray")">
+                                        @kh.TongSoDon ĐƠN HÀNG
+                                    </span>
+                                </div>
+                                @if (kh.TongSoDon > 0)
+                                {
+                                    <div class="small text-muted" style="font-size: 11px;">
+                                        Xong: <strong>@kh.SoDonHoanThanh</strong> • Hủy: <strong>@kh.SoDonDaHuy</strong>
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="fw-extrabold @(kh.TongChiTieu > 0 ? "text-sale" : "text-muted")">
+                                    @kh.TongChiTieu.ToString("N0")₫
+                                </div>
+                            </td>
+                            <td class="small text-muted">
+                                @if (kh.NgayDatGanNhat.HasValue)
+                                {
+                                    <span>@kh.NgayDatGanNhat.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                                }
+                                else
+                                {
+                                    <span>Chưa có đơn</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a asp-controller="Admin" asp-action="CustomerDetail" asp-route-id="@kh.MaKhachHang"
+                                       class="adm-action-btn adm-action-edit">
+                                        <i class="bi bi-person-lines-fill"></i> CHI TIẾT
+                                    </a>
+                                    <a asp-controller="Admin" asp-action="Orders" asp-route-tuKhoa="@kh.SoDienThoai"
+                                       class="adm-action-btn adm-action-delete" title="Lọc đơn hàng theo SĐT khách">
+                                        <i class="bi bi-receipt"></i> ĐƠN
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <partial name="_AdminPagination" model="Model.Pagination" />
+</div>

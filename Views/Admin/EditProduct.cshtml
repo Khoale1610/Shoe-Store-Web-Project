@@ -1,14 +1,29 @@
-﻿@model ProductFormViewModel
+﻿@using System.Globalization
+@model ProductFormViewModel
 @{
     Layout = "_AdminLayout";
     ViewData["Title"] = $"CẬP NHẬT SẢN PHẨM #{Model.MaSanPham}";
+
+    var colorCatalog = Model.TatCaMauSac
+        .Select(m => new { maMau = m.MaMau, tenMau = m.TenMau, maHex = m.MaHex ?? "#111827" })
+        .ToList();
+
+    var sizeCatalog = Model.TatCaKichCo
+        .Select(k => new { maKichCo = k.MaKichCo, soKichCo = k.SoKichCo })
+        .ToList();
+
+    var jsonColors = System.Text.Json.JsonSerializer.Serialize(colorCatalog);
+    var jsonSizes = System.Text.Json.JsonSerializer.Serialize(sizeCatalog);
+    var fallbackProductImg = !string.IsNullOrWhiteSpace(Model.HinhAnhHienTai)
+        ? Model.HinhAnhHienTai
+        : "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=300&q=80";
 }
 
 <div class="adm-panel">
     <div class="adm-panel-head d-flex justify-content-between align-items-center">
         <div>
             <h2 class="adm-panel-title mb-0">CHỈNH SỬA SẢN PHẨM #@Model.MaSanPham: @Model.TenSanPham.ToUpper()</h2>
-            <span class="adm-panel-sub">Cập nhật thông tin giày, tải ảnh mới, đổi loại sản phẩm, giới tính, nhãn nổi bật và các Size/Màu</span>
+            <span class="adm-panel-sub">Cập nhật thông tin giày, ảnh đại diện, ảnh riêng từng màu sắc và Giá bán / Tồn kho / Hình ảnh từng Biến thể</span>
         </div>
         <a asp-controller="Admin" asp-action="Products" class="adm-btn adm-btn-outline adm-btn-sm">
             ← QUAY LẠI DANH SÁCH
@@ -23,7 +38,7 @@
             </div>
         }
 
-        <form asp-controller="Admin" asp-action="EditProduct" method="post" enctype="multipart/form-data" novalidate>
+        <form id="editProductForm" asp-controller="Admin" asp-action="EditProduct" method="post" enctype="multipart/form-data" novalidate>
             @Html.AntiForgeryToken()
             <input type="hidden" asp-for="MaSanPham" />
 
@@ -58,13 +73,13 @@
 
                         <div class="col-md-3">
                             <label asp-for="GiaGoc" class="adm-label">GIÁ GỐC NIÊM YẾT (₫) <span class="text-sale">*</span></label>
-                            <input asp-for="GiaGoc" type="number" step="10000" class="adm-input" />
+                            <input asp-for="GiaGoc" type="number" step="10000" class="adm-input" value="@Model.GiaGoc.ToString("0.##", CultureInfo.InvariantCulture)" />
                             <span asp-validation-for="GiaGoc" class="text-sale small"></span>
                         </div>
 
                         <div class="col-md-3">
-                            <label asp-for="GiaBanMacDinh" class="adm-label">GIÁ BÁN THỰC TẾ (₫) <span class="text-sale">*</span></label>
-                            <input asp-for="GiaBanMacDinh" type="number" step="10000" class="adm-input fw-bold text-sale" />
+                            <label asp-for="GiaBanMacDinh" class="adm-label">GIÁ MẶC ĐỊNH (₫) <span class="text-sale">*</span></label>
+                            <input asp-for="GiaBanMacDinh" id="GiaBanMacDinh" type="number" step="10000" class="adm-input fw-bold text-sale" value="@Model.GiaBanMacDinh.ToString("0.##", CultureInfo.InvariantCulture)" />
                             <span asp-validation-for="GiaBanMacDinh" class="text-sale small"></span>
                         </div>
 
@@ -106,7 +121,7 @@
                         </div>
 
                         <!-- CUSTOM CHECKBOX: NHÃN NỔI BẬT -->
-                        <div class="col-md-8">
+                        <div class="col-md-7">
                             <div class="adm-field-box h-100">
                                 <label class="adm-label mb-2">NHÃN NỔI BẬT HIỂN THỊ (CHECKBOX)</label>
                                 <div class="d-flex flex-wrap gap-2">
@@ -126,10 +141,16 @@
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-5">
                             <div class="adm-field-box h-100">
-                                <label asp-for="SoLuongTonMoiBienThe" class="adm-label mb-1">SỐ LƯỢNG TỒN / MỖI SIZE</label>
-                                <input asp-for="SoLuongTonMoiBienThe" type="number" min="0" class="adm-input fw-bold" />
+                                <label asp-for="SoLuongTonMoiBienThe" class="adm-label mb-1">TỒN KHO MẶC ĐỊNH / ÁP DỤNG NHANH</label>
+                                <div class="d-flex gap-2">
+                                    <input asp-for="SoLuongTonMoiBienThe" id="SoLuongTonMoiBienThe" type="number" min="0" class="adm-input fw-bold" />
+                                    <button type="button" id="btnApplyBulkVariants" class="adm-btn adm-btn-black adm-btn-sm text-nowrap" style="height: 38px;"
+                                            title="Điền nhanh Giá mặc định và Tồn kho mặc định xuống toàn bộ bảng biến thể bên dưới">
+                                        ÁP DỤNG ĐỒNG LOẠT
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -142,7 +163,7 @@
                                     {
                                         bool isChecked = Model.SelectedSizeIds.Contains(kc.MaKichCo);
                                         <label class="adm-choice-tile adm-size-tile">
-                                            <input type="checkbox" name="SelectedSizeIds" value="@kc.MaKichCo" checked="@isChecked" />
+                                            <input type="checkbox" class="variant-size-cb" name="SelectedSizeIds" value="@kc.MaKichCo" checked="@isChecked" />
                                             <span>SIZE @kc.SoKichCo</span>
                                         </label>
                                     }
@@ -159,7 +180,7 @@
                                     {
                                         bool isChecked = Model.SelectedColorIds.Contains(mau.MaMau);
                                         <label class="adm-choice-tile">
-                                            <input type="checkbox" name="SelectedColorIds" value="@mau.MaMau" checked="@isChecked" />
+                                            <input type="checkbox" class="variant-color-cb" name="SelectedColorIds" value="@mau.MaMau" checked="@isChecked" />
                                             <span class="d-inline-flex align-items-center gap-2">
                                                 <i class="color-dot" style="background-color: @mau.MaHex;"></i>
                                                 @mau.TenMau.ToUpper()
@@ -207,10 +228,200 @@
 
                         <div class="pt-3 border-top">
                             <button type="submit" class="adm-btn adm-btn-black w-100 mb-2">
-                                <i class="bi bi-save me-2"></i>CẬP NHẬT SẢN PHẨM
+                                <i class="bi bi-save me-2"></i>LƯU THÔNG TIN &amp; BIẾN THỂ
                             </button>
                             <a asp-controller="Admin" asp-action="Products" class="adm-btn adm-btn-outline w-100">HỦY BỎ</a>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ẢNH NHANH THEO TỪNG MÀU SẮC (ÁP DỤNG ĐỒNG BỘ XUỐNG CÁC SIZE CÙNG MÀU) -->
+            <div class="adm-panel mt-4" id="color-images-section">
+                <div class="adm-panel-head d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h3 class="adm-panel-title mb-0">
+                            <i class="bi bi-images me-2 text-sale"></i>HÌNH ẢNH THEO TỪNG MÀU SẮC (ÁP DỤNG NHANH CHO TẤT CẢ SIZE CÙNG MÀU)
+                        </h3>
+                        <span class="adm-panel-sub">Tải ảnh từ máy hoặc dán URL cho mỗi màu sắc để tự động áp dụng cho toàn bộ kích cỡ thuộc màu đó (hoặc chỉnh từng biến thể ở bảng dưới)</span>
+                    </div>
+                </div>
+                <div class="p-3">
+                    <div class="row g-3" id="colorImagesContainer">
+                        @{
+                            var colorImgLookup = Model.ColorImages.ToDictionary(c => c.MaMau);
+                            var sortedColors = Model.SelectedColorIds.Distinct().OrderBy(id => id).ToList();
+                        }
+                        @for (int i = 0; i < sortedColors.Count; i++)
+                        {
+                            int cId = sortedColors[i];
+                            var mau = Model.TatCaMauSac.FirstOrDefault(m => m.MaMau == cId);
+                            if (mau == null) continue;
+                            colorImgLookup.TryGetValue(cId, out var cImgObj);
+                            string cImgUrl = cImgObj?.HinhAnh ?? "";
+                            string previewSrc = !string.IsNullOrWhiteSpace(cImgUrl) ? cImgUrl : fallbackProductImg;
+
+                            <div class="col-md-6 col-xl-4 color-img-card" data-color-id="@cId">
+                                <div class="adm-field-box h-100">
+                                    <input type="hidden" name="ColorImages[@i].MaMau" value="@cId" data-cfield="MaMau" />
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <span class="color-dot" style="background-color: @mau.MaHex;"></span>
+                                        <strong class="small text-uppercase">@mau.TenMau</strong>
+                                    </div>
+                                    <div class="d-flex align-items-start gap-3">
+                                        <img src="@previewSrc"
+                                             alt="@mau.TenMau"
+                                             class="adm-thumb-50 color-card-preview"
+                                             style="width: 64px; height: 64px;"
+                                             onerror="this.onerror=null;this.src='@fallbackProductImg';" />
+                                        <div class="flex-grow-1 min-w-0">
+                                            <input type="file"
+                                                   name="ColorImages[@i].HinhAnhFile"
+                                                   data-cfield="HinhAnhFile"
+                                                   accept="image/*"
+                                                   class="form-control form-control-sm rounded-0 mb-2 color-card-file-input" />
+                                            <input type="text"
+                                                   name="ColorImages[@i].HinhAnh"
+                                                   value="@cImgUrl"
+                                                   data-cfield="HinhAnh"
+                                                   class="adm-input py-1 px-2 small color-card-url-input"
+                                                   placeholder="URL ảnh cho màu @mau.TenMau..." />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- BẢNG CHỈNH SỬA CHI TIẾT TỪNG BIẾN THỂ (MÀU SẮC × KÍCH CỠ) -->
+            <div class="adm-panel mt-4" id="variants-section">
+                <div class="adm-panel-head d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h3 class="adm-panel-title mb-0">
+                            <i class="bi bi-grid-3x3-gap-fill me-2 text-sale"></i>BẢNG GIÁ BÁN, TỒN KHO &amp; HÌNH ẢNH TỪNG BIẾN THỂ (MÀU SẮC × KÍCH CỠ)
+                        </h3>
+                        <span class="adm-panel-sub">Nhập riêng Giá bán (₫), Số lượng tồn kho, Mã SKU và Hình ảnh cho từng tổ hợp Màu sắc - Kích cỡ cụ thể</span>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="adm-badge adm-badge-black" id="variantCountBadge">@Model.BienThes.Count BIẾN THỂ</span>
+                        <span class="adm-badge adm-badge-red" id="variantTotalStockBadge">TỔNG KHO: @Model.BienThes.Sum(b => b.SoLuongTon) ĐÔI</span>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table adm-table adm-variant-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 48px;" class="text-center">#</th>
+                                <th>MÀU SẮC</th>
+                                <th class="text-center" style="width: 96px;">KÍCH CỠ</th>
+                                <th style="min-width: 170px;">MÃ SKU</th>
+                                <th style="min-width: 245px;">ẢNH BIẾN THỂ (FILE HOẶC URL)</th>
+                                <th style="width: 155px;">GIÁ BÁN RIÊNG (₫)</th>
+                                <th style="width: 120px;">TỒN KHO</th>
+                                <th class="text-center" style="width: 135px;">TRẠNG THÁI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="variantTableBody">
+                            @for (int i = 0; i < Model.BienThes.Count; i++)
+                            {
+                                var v = Model.BienThes[i];
+                                string statusBadgeClass = v.SoLuongTon == 0 ? "adm-badge-red" : v.SoLuongTon <= 8 ? "adm-badge-gray" : "adm-badge-black";
+                                string statusText = v.SoLuongTon == 0 ? "HẾT HÀNG (0)" : v.SoLuongTon <= 8 ? $"SẮP HẾT ({v.SoLuongTon})" : "CÒN HÀNG";
+                                string vPreview = !string.IsNullOrWhiteSpace(v.HinhAnh) ? v.HinhAnh : fallbackProductImg;
+
+                                <tr class="variant-row" data-color-id="@v.MaMau" data-size-id="@v.MaKichCo">
+                                    <td class="text-center fw-bold row-index">
+                                        @(i + 1)
+                                        <input type="hidden" name="BienThes[@i].MaBienThe" value="@v.MaBienThe" data-field="MaBienThe" />
+                                        <input type="hidden" name="BienThes[@i].MaMau" value="@v.MaMau" data-field="MaMau" />
+                                        <input type="hidden" name="BienThes[@i].MaKichCo" value="@v.MaKichCo" data-field="MaKichCo" />
+                                        <input type="hidden" name="BienThes[@i].DaCoHoaDon" value="@(v.DaCoHoaDon ? "true" : "false")" data-field="DaCoHoaDon" />
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="color-dot" style="background-color: @v.MaHex;"></span>
+                                            <span class="fw-bold text-dark">@v.TenMau</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="adm-badge adm-badge-outline">SIZE @v.SoKichCo</span>
+                                    </td>
+                                    <td>
+                                        <input type="text"
+                                               name="BienThes[@i].MaSKU"
+                                               value="@v.MaSKU"
+                                               data-field="MaSKU"
+                                               class="adm-input font-monospace"
+                                               placeholder="SP@(Model.MaSanPham)-M@(v.MaMau)-S@(v.MaKichCo)" />
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <img src="@vPreview"
+                                                 alt="@v.TenMau - @v.SoKichCo"
+                                                 class="adm-thumb-50 variant-row-preview"
+                                                 style="width: 44px; height: 44px;"
+                                                 onerror="this.onerror=null;this.src='@fallbackProductImg';" />
+                                            <div class="flex-grow-1 min-w-0">
+                                                <input type="file"
+                                                       name="BienThes[@i].HinhAnhFile"
+                                                       data-field="HinhAnhFile"
+                                                       accept="image/*"
+                                                       class="form-control form-control-sm rounded-0 mb-1 variant-img-file-input" />
+                                                <input type="text"
+                                                       name="BienThes[@i].HinhAnh"
+                                                       value="@v.HinhAnh"
+                                                       data-field="HinhAnh"
+                                                       class="adm-input py-1 px-2 small variant-img-url-input"
+                                                       placeholder="URL ảnh biến thể..." />
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <input type="number"
+                                               name="BienThes[@i].GiaBan"
+                                               value="@v.GiaBan.ToString("0.##", CultureInfo.InvariantCulture)"
+                                               data-field="GiaBan"
+                                               min="10000"
+                                               step="10000"
+                                               class="adm-input fw-bold text-sale variant-price-input"
+                                               required />
+                                    </td>
+                                    <td>
+                                        <input type="number"
+                                               name="BienThes[@i].SoLuongTon"
+                                               value="@v.SoLuongTon"
+                                               data-field="SoLuongTon"
+                                               min="0"
+                                               max="100000"
+                                               class="adm-input fw-bold text-center variant-stock-input"
+                                               required />
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="adm-badge @statusBadgeClass variant-status-badge">@statusText</span>
+                                        @if (v.DaCoHoaDon)
+                                        {
+                                            <div class="text-muted mt-1" style="font-size: 10.5px;">Đã có đơn hàng</div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="adm-pagination-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="small text-muted">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Tích thêm hoặc bỏ chọn Màu sắc / Kích cỡ ở phía trên để tự động thêm hoặc gỡ biến thể trong bảng này.
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-3 small fw-bold">
+                        <span>KHOẢNG GIÁ: <strong class="text-sale" id="variantPriceRangeText">—</strong></span>
+                        <button type="submit" class="adm-btn adm-btn-red adm-btn-sm">
+                            <i class="bi bi-save me-1"></i>LƯU TẤT CẢ THAY ĐỔI
+                        </button>
                     </div>
                 </div>
             </div>
@@ -231,5 +442,403 @@
                 reader.readAsDataURL(input.files[0]);
             }
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const productId = @Model.MaSanPham;
+            const fallbackProductImg = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(fallbackProductImg));
+            const colorCatalog = @Html.Raw(jsonColors);
+            const sizeCatalog = @Html.Raw(jsonSizes);
+
+            const colorMap = new Map(colorCatalog.map(c => [c.maMau, c]));
+            const sizeMap = new Map(sizeCatalog.map(s => [s.maKichCo, s]));
+
+            const tbody = document.getElementById('variantTableBody');
+            const colorContainer = document.getElementById('colorImagesContainer');
+            const defaultPriceInput = document.getElementById('GiaBanMacDinh');
+            const defaultStockInput = document.getElementById('SoLuongTonMoiBienThe');
+            const applyBulkBtn = document.getElementById('btnApplyBulkVariants');
+            const countBadge = document.getElementById('variantCountBadge');
+            const totalStockBadge = document.getElementById('variantTotalStockBadge');
+            const priceRangeText = document.getElementById('variantPriceRangeText');
+            const form = document.getElementById('editProductForm');
+
+            function getStockStatusMeta(stock) {
+                const qty = parseInt(stock || '0', 10);
+                if (qty <= 0) return { cls: 'adm-badge-red', text: 'HẾT HÀNG (0)' };
+                if (qty <= 8) return { cls: 'adm-badge-gray', text: `SẮP HẾT (${qty})` };
+                return { cls: 'adm-badge-black', text: 'CÒN HÀNG' };
+            }
+
+            function reindexColorCards() {
+                if (!colorContainer) return;
+                colorContainer.querySelectorAll('.color-img-card').forEach((card, idx) => {
+                    card.querySelectorAll('[data-cfield]').forEach(el => {
+                        el.setAttribute('name', `ColorImages[${idx}].${el.getAttribute('data-cfield')}`);
+                    });
+                });
+            }
+
+            function getColorUrlValue(colorId) {
+                const card = colorContainer?.querySelector(`.color-img-card[data-color-id="${colorId}"]`);
+                return card?.querySelector('.color-card-url-input')?.value?.trim() || '';
+            }
+
+            function syncColorCards() {
+                if (!colorContainer) return;
+                const selectedColors = Array.from(document.querySelectorAll('.variant-color-cb:checked'))
+                    .map(cb => parseInt(cb.value, 10))
+                    .sort((a, b) => a - b);
+
+                // Xóa card màu đã bỏ chọn
+                colorContainer.querySelectorAll('.color-img-card').forEach(card => {
+                    const cId = parseInt(card.getAttribute('data-color-id') || '0', 10);
+                    if (!selectedColors.includes(cId)) {
+                        card.remove();
+                    }
+                });
+
+                // Thêm card mới cho màu mới chọn
+                selectedColors.forEach(cId => {
+                    if (colorContainer.querySelector(`.color-img-card[data-color-id="${cId}"]`)) return;
+                    const color = colorMap.get(cId) || { tenMau: `Màu #${cId}`, maHex: '#111827' };
+                    const col = document.createElement('div');
+                    col.className = 'col-md-6 col-xl-4 color-img-card';
+                    col.setAttribute('data-color-id', cId);
+                    col.innerHTML = `
+                        <div class="adm-field-box h-100">
+                            <input type="hidden" data-cfield="MaMau" value="${cId}" />
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="color-dot" style="background-color: ${color.maHex};"></span>
+                                <strong class="small text-uppercase"></strong>
+                            </div>
+                            <div class="d-flex align-items-start gap-3">
+                                <img src="${fallbackProductImg}" alt="" class="adm-thumb-50 color-card-preview" style="width: 64px; height: 64px;" />
+                                <div class="flex-grow-1 min-w-0">
+                                    <input type="file" data-cfield="HinhAnhFile" accept="image/*" class="form-control form-control-sm rounded-0 mb-2 color-card-file-input" />
+                                    <input type="text" data-cfield="HinhAnh" value="" class="adm-input py-1 px-2 small color-card-url-input" placeholder="URL ảnh cho màu..." />
+                                </div>
+                            </div>
+                        </div>`;
+                    col.querySelector('strong').textContent = color.tenMau;
+                    colorContainer.appendChild(col);
+                });
+
+                reindexColorCards();
+            }
+
+            function updateVariantSummary() {
+                if (!tbody) return;
+                const rows = tbody.querySelectorAll('tr.variant-row');
+                let totalStock = 0;
+                let minPrice = null;
+                let maxPrice = null;
+
+                rows.forEach((tr, idx) => {
+                    const indexCell = tr.querySelector('.row-index');
+                    if (indexCell && indexCell.firstChild) {
+                        indexCell.firstChild.nodeValue = `${idx + 1} `;
+                    }
+
+                    tr.querySelectorAll('[data-field]').forEach(el => {
+                        const field = el.getAttribute('data-field');
+                        el.setAttribute('name', `BienThes[${idx}].${field}`);
+                    });
+
+                    const priceVal = parseFloat(tr.querySelector('[data-field="GiaBan"]')?.value || '0');
+                    const stockVal = Math.max(0, parseInt(tr.querySelector('[data-field="SoLuongTon"]')?.value || '0', 10));
+
+                    totalStock += isNaN(stockVal) ? 0 : stockVal;
+                    if (!isNaN(priceVal) && priceVal > 0) {
+                        minPrice = minPrice === null ? priceVal : Math.min(minPrice, priceVal);
+                        maxPrice = maxPrice === null ? priceVal : Math.max(maxPrice, priceVal);
+                    }
+
+                    const badge = tr.querySelector('.variant-status-badge');
+                    if (badge) {
+                        const meta = getStockStatusMeta(stockVal);
+                        badge.className = `adm-badge ${meta.cls} variant-status-badge`;
+                        badge.textContent = meta.text;
+                    }
+                });
+
+                if (countBadge) countBadge.textContent = `${rows.length} BIẾN THỂ`;
+                if (totalStockBadge) totalStockBadge.textContent = `TỔNG KHO: ${totalStock} ĐÔI`;
+                if (priceRangeText) {
+                    if (minPrice === null) {
+                        priceRangeText.textContent = '—';
+                    } else if (minPrice === maxPrice) {
+                        priceRangeText.textContent = Number(minPrice).toLocaleString('vi-VN') + '₫';
+                    } else {
+                        priceRangeText.textContent = Number(minPrice).toLocaleString('vi-VN') + '₫ – ' + Number(maxPrice).toLocaleString('vi-VN') + '₫';
+                    }
+                }
+            }
+
+            function buildVariantRow(cId, sId, item) {
+                const color = colorMap.get(cId) || { tenMau: `Màu #${cId}`, maHex: '#111827' };
+                const size = sizeMap.get(sId) || { soKichCo: `${sId}` };
+                const meta = getStockStatusMeta(item.soLuongTon);
+                const previewSrc = item.hinhAnh || fallbackProductImg;
+
+                const tr = document.createElement('tr');
+                tr.className = 'variant-row';
+                tr.setAttribute('data-color-id', cId);
+                tr.setAttribute('data-size-id', sId);
+
+                tr.innerHTML = `
+                    <td class="text-center fw-bold row-index">1
+                        <input type="hidden" value="${item.maBienThe}" data-field="MaBienThe" />
+                        <input type="hidden" value="${cId}" data-field="MaMau" />
+                        <input type="hidden" value="${sId}" data-field="MaKichCo" />
+                        <input type="hidden" value="false" data-field="DaCoHoaDon" />
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="color-dot" style="background-color: ${color.maHex};"></span>
+                            <span class="fw-bold text-dark"></span>
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <span class="adm-badge adm-badge-outline">SIZE ${size.soKichCo}</span>
+                    </td>
+                    <td>
+                        <input type="text" data-field="MaSKU" class="adm-input font-monospace" />
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <img src="${previewSrc}" alt="" class="adm-thumb-50 variant-row-preview" style="width: 44px; height: 44px;" />
+                            <div class="flex-grow-1 min-w-0">
+                                <input type="file" data-field="HinhAnhFile" accept="image/*" class="form-control form-control-sm rounded-0 mb-1 variant-img-file-input" />
+                                <input type="text" data-field="HinhAnh" class="adm-input py-1 px-2 small variant-img-url-input" placeholder="URL ảnh biến thể..." />
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <input type="number" data-field="GiaBan" min="10000" step="10000" class="adm-input fw-bold text-sale variant-price-input" required />
+                    </td>
+                    <td>
+                        <input type="number" data-field="SoLuongTon" min="0" max="100000" class="adm-input fw-bold text-center variant-stock-input" required />
+                    </td>
+                    <td class="text-center">
+                        <span class="adm-badge ${meta.cls} variant-status-badge">${meta.text}</span>
+                    </td>
+                `;
+
+                tr.querySelector('td:nth-child(2) span.fw-bold').textContent = color.tenMau;
+                tr.querySelector('[data-field="MaSKU"]').value = item.maSKU;
+                tr.querySelector('[data-field="HinhAnh"]').value = item.hinhAnh || '';
+                tr.querySelector('[data-field="GiaBan"]').value = item.giaBan;
+                tr.querySelector('[data-field="SoLuongTon"]').value = item.soLuongTon;
+                return tr;
+            }
+
+            // Lưu cache tạm của các dòng bị gỡ nếu admin bỏ tick rồi tick lại
+            const detachedRowCache = new Map();
+
+            function rebuildVariantTable() {
+                if (!tbody) return;
+                syncColorCards();
+
+                const selectedColors = Array.from(document.querySelectorAll('.variant-color-cb:checked'))
+                    .map(cb => parseInt(cb.value, 10))
+                    .sort((a, b) => a - b);
+                const selectedSizes = Array.from(document.querySelectorAll('.variant-size-cb:checked'))
+                    .map(cb => parseInt(cb.value, 10))
+                    .sort((a, b) => a - b);
+
+                // Thu thập các DOM <tr> hiện có vào map để bảo toàn file đã chọn
+                const existingDomRows = new Map();
+                tbody.querySelectorAll('tr.variant-row').forEach(tr => {
+                    const cId = parseInt(tr.getAttribute('data-color-id') || '0', 10);
+                    const sId = parseInt(tr.getAttribute('data-size-id') || '0', 10);
+                    if (cId && sId) {
+                        const key = `${cId}-${sId}`;
+                        existingDomRows.set(key, tr);
+                        detachedRowCache.set(key, tr);
+                    }
+                });
+
+                const emptyMsgRow = tbody.querySelector('tr.empty-variant-msg');
+                if (emptyMsgRow) emptyMsgRow.remove();
+
+                if (selectedColors.length === 0 || selectedSizes.length === 0) {
+                    tbody.querySelectorAll('tr.variant-row').forEach(tr => tr.remove());
+                    const msg = document.createElement('tr');
+                    msg.className = 'empty-variant-msg';
+                    msg.innerHTML = `<td colspan="8" class="text-center py-4 text-muted">Vui lòng chọn ít nhất 1 Màu sắc và 1 Kích cỡ ở trên để hiển thị danh sách biến thể.</td>`;
+                    tbody.appendChild(msg);
+                    updateVariantSummary();
+                    return;
+                }
+
+                const isHetHang = document.querySelector('input[name="TrangThaiHang"]:checked')?.value === 'HetHang';
+                const fallbackPrice = defaultPriceInput?.value || '2000000';
+                const fallbackStock = isHetHang ? '0' : Math.max(0, parseInt(defaultStockInput?.value || '10', 10)).toString();
+
+                const keepKeys = new Set();
+                selectedColors.forEach(cId => {
+                    selectedSizes.forEach(sId => {
+                        keepKeys.add(`${cId}-${sId}`);
+                    });
+                });
+
+                // Xóa các dòng không còn nằm trong lựa chọn
+                existingDomRows.forEach((tr, key) => {
+                    if (!keepKeys.has(key)) {
+                        tr.remove();
+                    }
+                });
+
+                // Sắp xếp và gắn lại theo thứ tự Màu × Size
+                selectedColors.forEach(cId => {
+                    selectedSizes.forEach(sId => {
+                        const key = `${cId}-${sId}`;
+                        let rowEl = existingDomRows.get(key) || detachedRowCache.get(key);
+                        if (!rowEl) {
+                            rowEl = buildVariantRow(cId, sId, {
+                                maBienThe: '0',
+                                maSKU: `SP${productId}-M${cId}-S${sId}`,
+                                hinhAnh: getColorUrlValue(cId),
+                                giaBan: fallbackPrice,
+                                soLuongTon: fallbackStock
+                            });
+                            detachedRowCache.set(key, rowEl);
+                        }
+                        tbody.appendChild(rowEl);
+                    });
+                });
+
+                updateVariantSummary();
+            }
+
+            document.querySelectorAll('.variant-color-cb, .variant-size-cb').forEach(cb => {
+                cb.addEventListener('change', rebuildVariantTable);
+            });
+
+            // Sự kiện trên khu vực Ảnh theo từng màu sắc -> đồng bộ xuống các biến thể cùng màu
+            if (colorContainer) {
+                colorContainer.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('color-card-file-input') && e.target.files?.[0]) {
+                        const card = e.target.closest('.color-img-card');
+                        const colorId = card?.getAttribute('data-color-id');
+                        const preview = card?.querySelector('.color-card-preview');
+                        const reader = new FileReader();
+                        reader.onload = ev => {
+                            if (preview) preview.src = ev.target.result;
+                            if (colorId && tbody) {
+                                tbody.querySelectorAll(`tr.variant-row[data-color-id="${colorId}"]`).forEach(tr => {
+                                    const fileInp = tr.querySelector('.variant-img-file-input');
+                                    if (!fileInp?.files?.length) {
+                                        const rowPrev = tr.querySelector('.variant-row-preview');
+                                        if (rowPrev) rowPrev.src = ev.target.result;
+                                    }
+                                });
+                            }
+                        };
+                        reader.readAsDataURL(e.target.files[0]);
+                    }
+                });
+
+                colorContainer.addEventListener('input', (e) => {
+                    if (e.target.classList.contains('color-card-url-input')) {
+                        const card = e.target.closest('.color-img-card');
+                        const colorId = card?.getAttribute('data-color-id');
+                        const urlVal = e.target.value.trim();
+                        const preview = card?.querySelector('.color-card-preview');
+                        if (preview) preview.src = urlVal || fallbackProductImg;
+
+                        if (colorId && tbody) {
+                            tbody.querySelectorAll(`tr.variant-row[data-color-id="${colorId}"]`).forEach(tr => {
+                                const urlInp = tr.querySelector('.variant-img-url-input');
+                                const rowPrev = tr.querySelector('.variant-row-preview');
+                                const fileInp = tr.querySelector('.variant-img-file-input');
+                                if (urlInp) urlInp.value = urlVal;
+                                if (rowPrev && !fileInp?.files?.length) {
+                                    rowPrev.src = urlVal || fallbackProductImg;
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+
+            if (tbody) {
+                tbody.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('variant-img-file-input') && e.target.files?.[0]) {
+                        const tr = e.target.closest('tr.variant-row');
+                        const preview = tr?.querySelector('.variant-row-preview');
+                        const reader = new FileReader();
+                        reader.onload = ev => { if (preview) preview.src = ev.target.result; };
+                        reader.readAsDataURL(e.target.files[0]);
+                    }
+                });
+
+                tbody.addEventListener('input', (e) => {
+                    const target = e.target;
+                    if (!target) return;
+
+                    if (target.classList.contains('variant-img-url-input')) {
+                        const tr = target.closest('tr.variant-row');
+                        const preview = tr?.querySelector('.variant-row-preview');
+                        if (preview) preview.src = target.value.trim() || fallbackProductImg;
+                    }
+
+                    if (target.classList.contains('variant-stock-input')) {
+                        const qty = parseInt(target.value || '0', 10);
+                        if (qty > 0) {
+                            const conHangRadio = document.querySelector('input[name="TrangThaiHang"][value="ConHang"]');
+                            if (conHangRadio) conHangRadio.checked = true;
+                        }
+                    }
+
+                    if (target.classList.contains('variant-price-input') || target.classList.contains('variant-stock-input')) {
+                        updateVariantSummary();
+                    }
+                });
+            }
+
+            document.querySelectorAll('input[name="TrangThaiHang"]').forEach(radio => {
+                radio.addEventListener('change', () => {
+                    if (radio.checked && radio.value === 'HetHang' && tbody) {
+                        tbody.querySelectorAll('.variant-stock-input').forEach(input => {
+                            input.value = '0';
+                        });
+                        updateVariantSummary();
+                    }
+                });
+            });
+
+            if (applyBulkBtn && tbody) {
+                applyBulkBtn.addEventListener('click', () => {
+                    const bulkPrice = parseFloat(defaultPriceInput?.value || '0');
+                    const isHetHang = document.querySelector('input[name="TrangThaiHang"]:checked')?.value === 'HetHang';
+                    const bulkStock = isHetHang ? 0 : Math.max(0, parseInt(defaultStockInput?.value || '0', 10));
+
+                    if (bulkPrice >= 10000) {
+                        tbody.querySelectorAll('.variant-price-input').forEach(inp => {
+                            inp.value = bulkPrice;
+                        });
+                    }
+                    tbody.querySelectorAll('.variant-stock-input').forEach(inp => {
+                        inp.value = bulkStock;
+                    });
+
+                    updateVariantSummary();
+                    if (typeof showToast === 'function') {
+                        showToast('Đã áp dụng đồng loạt Giá mặc định & Tồn kho xuống bảng biến thể.', 'success');
+                    }
+                });
+            }
+
+            if (form) {
+                form.addEventListener('submit', () => {
+                    reindexColorCards();
+                    updateVariantSummary();
+                });
+            }
+
+            reindexColorCards();
+            updateVariantSummary();
+        });
     </script>
 }

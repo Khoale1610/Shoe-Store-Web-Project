@@ -49,6 +49,14 @@ namespace QL_ShopGiay.Controllers
                     {
                         item.DonGia = dbVar.GiaBan;
                         item.SoLuongTon = dbVar.SoLuongTon;
+                        if (!string.IsNullOrWhiteSpace(dbVar.HinhAnh))
+                        {
+                            item.HinhAnh = dbVar.HinhAnh;
+                        }
+                        else if (!string.IsNullOrWhiteSpace(dbVar.SanPham?.HinhAnh))
+                        {
+                            item.HinhAnh = dbVar.SanPham.HinhAnh;
+                        }
                         if (item.SoLuong > dbVar.SoLuongTon && dbVar.SoLuongTon > 0)
                         {
                             item.SoLuong = dbVar.SoLuongTon;
@@ -165,7 +173,7 @@ namespace QL_ShopGiay.Controllers
                     MaSanPham = variant.MaSanPham,
                     TenSanPham = variant.SanPham.TenSanPham,
                     ThuongHieu = variant.SanPham.ThuongHieu ?? "StrideLab",
-                    HinhAnh = variant.SanPham.HinhAnh ?? "",
+                    HinhAnh = !string.IsNullOrWhiteSpace(variant.HinhAnh) ? variant.HinhAnh : (variant.SanPham.HinhAnh ?? ""),
                     MaMau = variant.MaMau,
                     TenMau = variant.MauSac?.TenMau ?? "",
                     MaHex = variant.MauSac?.MaHex ?? "#111827",

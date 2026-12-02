@@ -1,5 +1,16 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Globalization;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
 using QL_ShopGiay.Data;
+
+var viCulture = new CultureInfo("vi-VN");
+viCulture.NumberFormat.NumberGroupSeparator = ".";
+viCulture.NumberFormat.NumberDecimalSeparator = ",";
+viCulture.NumberFormat.CurrencyGroupSeparator = ".";
+viCulture.NumberFormat.CurrencyDecimalSeparator = ",";
+
+CultureInfo.DefaultThreadCurrentCulture = viCulture;
+CultureInfo.DefaultThreadCurrentUICulture = viCulture;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,6 +46,15 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+
+var localizationOptions = new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(viCulture),
+    SupportedCultures = new[] { viCulture },
+    SupportedUICultures = new[] { viCulture }
+};
+localizationOptions.RequestCultureProviders.Clear();
+app.UseRequestLocalization(localizationOptions);
 
 app.UseRouting();
 

@@ -216,6 +216,11 @@ namespace QL_ShopGiay.Controllers
                 .OrderBy(k => k.MaKichCo)
                 .ToList();
 
+            var colorFallbackImages = sanPham.BienTheSanPhams
+                .Where(b => !string.IsNullOrWhiteSpace(b.HinhAnh))
+                .GroupBy(b => b.MaMau)
+                .ToDictionary(g => g.Key, g => g.First().HinhAnh!);
+
             var bienTheJson = sanPham.BienTheSanPhams
                 .Select(b => new VariantDto
                 {
@@ -227,7 +232,10 @@ namespace QL_ShopGiay.Controllers
                     SoKichCo = b.KichCo?.SoKichCo ?? "",
                     SoLuongTon = b.SoLuongTon,
                     GiaBan = b.GiaBan,
-                    MaSKU = b.MaSKU ?? $"SKU-{b.MaBienThe}"
+                    MaSKU = b.MaSKU ?? $"SKU-{b.MaBienThe}",
+                    HinhAnh = !string.IsNullOrWhiteSpace(b.HinhAnh)
+                        ? b.HinhAnh!
+                        : (colorFallbackImages.GetValueOrDefault(b.MaMau) ?? sanPham.HinhAnh ?? "")
                 })
                 .ToList();
 

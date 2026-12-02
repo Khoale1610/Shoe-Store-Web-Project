@@ -22,5 +22,6 @@ namespace QL_ShopGiay.Models.ViewModels
         public int SoLuongTon { get; set; }
         public decimal GiaBan { get; set; }
         public string MaSKU { get; set; } = string.Empty;
+        public string HinhAnh { get; set; } = string.Empty;
     }
 }
