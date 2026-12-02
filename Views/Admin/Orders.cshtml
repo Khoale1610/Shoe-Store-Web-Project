@@ -1,39 +1,43 @@
-﻿@model List<HoaDon>
+﻿@model AdminOrderListViewModel
 @{
     Layout = "_AdminLayout";
     ViewData["Title"] = "QUẢN LÝ ĐƠN HÀNG";
-    string currentStatus = ViewBag.TrangThai as string ?? "";
+    string currentStatus = Model.TrangThai ?? "";
 }
 
 <!-- Thanh lọc theo trạng thái đơn hàng & Tìm kiếm (Góc vuông 2px) -->
 <div class="adm-panel p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
     <div class="d-flex flex-wrap gap-1">
-        <a asp-controller="Admin" asp-action="Orders"
+        <a asp-controller="Admin" asp-action="Orders" asp-route-tuKhoa="@Model.TuKhoa"
            class="adm-btn adm-btn-sm @(string.IsNullOrEmpty(currentStatus) ? "adm-btn-black" : "adm-btn-outline")">
-            TẤT CẢ (@Model.Count)
+            TẤT CẢ (@Model.TotalAllOrders)
         </a>
-        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Chờ xác nhận"
+        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Chờ xác nhận" asp-route-tuKhoa="@Model.TuKhoa"
            class="adm-btn adm-btn-sm @(currentStatus == "Chờ xác nhận" ? "adm-btn-red" : "adm-btn-outline")">
-            CHỜ XÁC NHẬN
+            CHỜ XÁC NHẬN (@Model.CountChoXacNhan)
         </a>
-        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Đang giao"
+        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Đang giao" asp-route-tuKhoa="@Model.TuKhoa"
            class="adm-btn adm-btn-sm @(currentStatus == "Đang giao" ? "adm-btn-black" : "adm-btn-outline")">
-            ĐANG GIAO
+            ĐANG GIAO (@Model.CountDangGiao)
         </a>
-        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Hoàn thành"
+        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Hoàn thành" asp-route-tuKhoa="@Model.TuKhoa"
            class="adm-btn adm-btn-sm @(currentStatus == "Hoàn thành" ? "adm-btn-black" : "adm-btn-outline")">
-            HOÀN THÀNH
+            HOÀN THÀNH (@Model.CountHoanThanh)
         </a>
-        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Đã hủy"
+        <a asp-controller="Admin" asp-action="Orders" asp-route-trangThai="Đã hủy" asp-route-tuKhoa="@Model.TuKhoa"
            class="adm-btn adm-btn-sm @(currentStatus == "Đã hủy" ? "adm-btn-red" : "adm-btn-outline")">
-            ĐÃ HỦY
+            ĐÃ HỦY (@Model.CountDaHuy)
         </a>
     </div>
 
     <form asp-controller="Admin" asp-action="Orders" method="get" class="d-flex gap-2">
         <input type="hidden" name="trangThai" value="@currentStatus" />
-        <input type="text" name="tuKhoa" value="@ViewBag.TuKhoa" class="adm-input" style="width: 220px;" placeholder="Mã HĐ, Tên, SĐT..." />
+        <input type="text" name="tuKhoa" value="@Model.TuKhoa" class="adm-input" style="width: 220px;" placeholder="Mã HĐ, Tên, SĐT..." />
         <button type="submit" class="adm-btn adm-btn-red px-3">TÌM</button>
+        @if (!string.IsNullOrEmpty(Model.TuKhoa) || !string.IsNullOrEmpty(currentStatus))
+        {
+            <a asp-controller="Admin" asp-action="Orders" class="adm-btn adm-btn-outline px-3">XÓA LỌC</a>
+        }
     </form>
 </div>
 
@@ -54,7 +58,7 @@
                 </tr>
             </thead>
             <tbody>
-                @if (!Model.Any())
+                @if (!Model.Orders.Any())
                 {
                     <tr>
                         <td colspan="9" class="text-center py-5 text-muted">Không có đơn hàng nào khớp với bộ lọc.</td>
@@ -62,7 +66,7 @@
                 }
                 else
                 {
-                    foreach (var hd in Model)
+                    foreach (var hd in Model.Orders)
                     {
                         <tr>
                             <td class="fw-extrabold">#@hd.MaHoaDon</td>
@@ -93,6 +97,9 @@
                                 <form asp-controller="Admin" asp-action="UpdateOrderStatus" method="post">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="maHoaDon" value="@hd.MaHoaDon" />
+                                    <input type="hidden" name="trangThaiFilter" value="@Model.TrangThai" />
+                                    <input type="hidden" name="tuKhoa" value="@Model.TuKhoa" />
+                                    <input type="hidden" name="page" value="@Model.Pagination.CurrentPage" />
                                     <select name="trangThaiMoi" class="adm-select adm-select-sm fw-bold" style="width: 155px;" onchange="this.form.submit()">
                                         <option value="Chờ xác nhận" selected="@(hd.TrangThai == "Chờ xác nhận")">CHỜ XÁC NHẬN</option>
                                         <option value="Đang giao" selected="@(hd.TrangThai == "Đang giao")">ĐANG GIAO</option>
@@ -113,4 +120,6 @@
             </tbody>
         </table>
     </div>
+
+    <partial name="_AdminPagination" model="Model.Pagination" />
 </div>

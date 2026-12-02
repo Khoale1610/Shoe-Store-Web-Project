@@ -1,0 +1,137 @@
+@model CustomerDetailViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = $"HỒ SƠ KHÁCH HÀNG #{Model.KhachHang.MaKhachHang}";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <div class="adm-section-title">KHÁCH HÀNG #@Model.KhachHang.MaKhachHang: @Model.KhachHang.HoTen.ToUpper()</div>
+        <div class="adm-section-sub">Thông tin liên hệ, tổng số đơn hàng đã đặt và lịch sử chi tiêu</div>
+    </div>
+    <a asp-controller="Admin" asp-action="Customers" class="adm-btn adm-btn-outline adm-btn-sm">
+        ← QUAY LẠI DANH SÁCH KHÁCH HÀNG
+    </a>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="adm-kpi-card accent-black h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">TỔNG SỐ ĐƠN ĐÃ ĐẶT</span>
+                <span class="adm-kpi-icon is-black"><i class="bi bi-receipt"></i></span>
+            </div>
+            <div class="adm-kpi-number">@Model.TongSoDon ĐƠN</div>
+            <div class="adm-kpi-foot">Hoàn thành: <strong>@Model.SoDonHoanThanh</strong> • Đã hủy: <strong>@Model.SoDonDaHuy</strong></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="adm-kpi-card accent-red h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">TỔNG CHI TIÊU</span>
+                <span class="adm-kpi-icon is-red"><i class="bi bi-currency-dollar"></i></span>
+            </div>
+            <div class="adm-kpi-number text-sale">@Model.TongChiTieu.ToString("N0")₫</div>
+            <div class="adm-kpi-foot">Tính trên các đơn hàng hợp lệ (không hủy)</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="adm-kpi-card accent-black h-100">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="adm-kpi-label">NGÀY THAM GIA</span>
+                <span class="adm-kpi-icon is-black"><i class="bi bi-calendar-check"></i></span>
+            </div>
+            <div class="adm-kpi-number">@Model.KhachHang.NgayTao.ToString("dd/MM/yyyy")</div>
+            <div class="adm-kpi-foot">Lúc @Model.KhachHang.NgayTao.ToString("HH:mm")</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="adm-panel h-100">
+            <div class="adm-panel-head">
+                <h2 class="adm-panel-title mb-0">THÔNG TIN TÀI KHOẢN</h2>
+            </div>
+            <div class="p-4">
+                <div class="mb-3">
+                    <span class="adm-label d-block">HỌ VÀ TÊN:</span>
+                    <strong class="text-dark">@Model.KhachHang.HoTen</strong>
+                </div>
+                <div class="mb-3">
+                    <span class="adm-label d-block">EMAIL ĐĂNG NHẬP:</span>
+                    <strong class="text-dark">@Model.KhachHang.Email</strong>
+                </div>
+                <div class="mb-3">
+                    <span class="adm-label d-block">SỐ ĐIỆN THOẠI:</span>
+                    <strong class="text-dark">@Model.KhachHang.SoDienThoai</strong>
+                </div>
+                <div class="mb-0">
+                    <span class="adm-label d-block">ĐỊA CHỈ MẶC ĐỊNH:</span>
+                    <strong class="text-dark">@(string.IsNullOrWhiteSpace(Model.KhachHang.DiaChi) ? "Chưa cập nhật" : Model.KhachHang.DiaChi)</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="adm-panel h-100">
+            <div class="adm-panel-head">
+                <h2 class="adm-panel-title mb-0">LỊCH SỬ ĐƠN HÀNG (@Model.LichSuDonHang.Count ĐƠN)</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table adm-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>MÃ HĐ</th>
+                            <th>NGÀY ĐẶT</th>
+                            <th class="text-center">SỐ ĐÔI</th>
+                            <th>THANH TOÁN</th>
+                            <th class="text-end">TỔNG TIỀN</th>
+                            <th class="text-center">TRẠNG THÁI</th>
+                            <th class="text-end">CHI TIẾT</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.LichSuDonHang.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-5 text-muted">
+                                    Khách hàng này chưa phát sinh đơn hàng nào.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var hd in Model.LichSuDonHang)
+                            {
+                                <tr>
+                                    <td class="fw-extrabold">#@hd.MaHoaDon</td>
+                                    <td class="small text-muted">@hd.NgayLap.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="text-center">
+                                        <span class="adm-badge adm-badge-gray">@hd.ChiTietHoaDons.Sum(c => c.SoLuong) ĐÔI</span>
+                                    </td>
+                                    <td>
+                                        <span class="adm-badge adm-badge-outline">@hd.PhuongThucThanhToan.ToUpper()</span>
+                                    </td>
+                                    <td class="text-end fw-extrabold text-sale">@hd.TongTien.ToString("N0")₫</td>
+                                    <td class="text-center">
+                                        <span class="adm-badge @(hd.TrangThai == "Hoàn thành" ? "adm-badge-black" : hd.TrangThai == "Đã hủy" ? "adm-badge-gray" : "adm-badge-red")">
+                                            @hd.TrangThai.ToUpper()
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-controller="Admin" asp-action="OrderDetail" asp-route-id="@hd.MaHoaDon"
+                                           class="adm-action-btn adm-action-edit">
+                                            <i class="bi bi-eye"></i> XEM
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

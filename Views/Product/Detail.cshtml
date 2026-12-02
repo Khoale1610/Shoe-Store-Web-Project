@@ -42,17 +42,48 @@
         <div class="row g-4 g-lg-5">
             <!-- Cột Trái 55%: Khung ảnh lớn vuông vức nền #F6F6F6 -->
             <div class="col-lg-7" style="flex: 0 0 auto; width: 55%;">
+                @{
+                    var initialImage = !string.IsNullOrWhiteSpace(firstVariant?.HinhAnh)
+                        ? firstVariant.HinhAnh
+                        : sp.HinhAnh;
+                }
                 <div class="sb-detail-gallery position-relative">
                     @if (discountPercent > 0)
                     {
                         <span class="sb-badge-sale position-absolute top-0 start-0 m-3 z-2">- @discountPercent%</span>
                     }
-                    <img src="@sp.HinhAnh"
+                    <img src="@initialImage"
                          alt="@sp.TenSanPham"
                          id="mainProductImage"
+                         data-default-image="@sp.HinhAnh"
                          class="sb-detail-main-img w-100"
                          onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=80';" />
                 </div>
+
+                @if (Model.DanhSachMau.Count > 1)
+                {
+                    <div class="sb-variant-thumbs d-flex flex-wrap gap-2 mt-3" id="colorThumbnailStrip">
+                        @foreach (var mau in Model.DanhSachMau)
+                        {
+                            var colorVariant = Model.BienTheJson.FirstOrDefault(v => v.MaMau == mau.MaMau && !string.IsNullOrWhiteSpace(v.HinhAnh));
+                            var thumbImg = colorVariant?.HinhAnh ?? sp.HinhAnh;
+                            bool isSelected = firstVariant != null && firstVariant.MaMau == mau.MaMau;
+
+                            <button type="button"
+                                    class="variant-thumb-btn sb-variant-thumb-btn @(isSelected ? "active" : "")"
+                                    data-color-id="@mau.MaMau"
+                                    title="@mau.TenMau">
+                                <img src="@thumbImg"
+                                     alt="@sp.TenSanPham - @mau.TenMau"
+                                     onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=300&q=80';" />
+                                <span class="sb-variant-thumb-label">
+                                    <span class="sb-color-square" style="width: 10px; height: 10px; background-color: @(mau.MaHex ?? "#111111");"></span>
+                                    <span>@mau.TenMau</span>
+                                </span>
+                            </button>
+                        }
+                    </div>
+                }
 
                 <!-- Mô tả & Thông số kỹ thuật bên dưới ảnh -->
                 <div class="sb-detail-tabs mt-4 pt-4 border-top">
@@ -260,5 +291,6 @@
 @section Scripts {
     <script>
         window.PRODUCT_VARIANTS = @Html.Raw(serializedVariants);
+        window.PRODUCT_DEFAULT_IMAGE = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(sp.HinhAnh ?? ""));
     </script>
 }

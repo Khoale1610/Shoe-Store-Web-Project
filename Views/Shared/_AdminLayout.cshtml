@@ -89,6 +89,20 @@
                             <span>4. MÃ KHUYẾN MÃI</span>
                         </a>
                     </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="Customers"
+                           class="adm-nav-link @(currentAction.Contains("Customer") ? "active" : "")">
+                            <i class="bi bi-people-fill"></i>
+                            <span>5. KHÁCH HÀNG</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a asp-controller="Admin" asp-action="Staff"
+                           class="adm-nav-link @(currentAction.Contains("Staff") ? "active" : "")">
+                            <i class="bi bi-shield-lock-fill"></i>
+                            <span>6. NHÂN VIÊN & QUYỀN</span>
+                        </a>
+                    </li>
                 </ul>
             </div>
 
@@ -159,6 +173,10 @@
     @if (TempData["ToastWarning"] != null)
     {
         <div data-server-toast="@TempData["ToastWarning"]" data-server-toast-type="warning" class="d-none"></div>
+    }
+    @if (TempData["ToastError"] != null)
+    {
+        <div data-server-toast="@TempData["ToastError"]" data-server-toast-type="error" class="d-none"></div>
     }
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

@@ -5,21 +5,47 @@
     decimal tamTinh = Model.ChiTietHoaDons.Sum(c => c.SoLuong * c.DonGia);
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+<!-- Thanh điều hướng & nút In Hóa Đơn (tự động ẩn khi in) -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 no-print">
     <div class="d-flex align-items-center gap-2">
         <span class="adm-badge @(Model.TrangThai == "Hoàn thành" ? "adm-badge-black" : Model.TrangThai == "Đã hủy" ? "adm-badge-gray" : "adm-badge-red")">
             TRẠNG THÁI: @Model.TrangThai.ToUpper()
         </span>
         <span class="adm-section-title">HÓA ĐƠN #@Model.MaHoaDon — NGÀY LẬP: @Model.NgayLap.ToString("dd/MM/yyyy HH:mm")</span>
     </div>
-    <a asp-controller="Admin" asp-action="Orders" class="adm-btn adm-btn-outline adm-btn-sm">
-        ← QUAY LẠI DANH SÁCH ĐƠN
-    </a>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" class="adm-btn adm-btn-red adm-btn-sm" onclick="window.print()">
+            <i class="bi bi-printer-fill me-2"></i>IN HÓA ĐƠN
+        </button>
+        <a asp-controller="Admin" asp-action="Orders" class="adm-btn adm-btn-outline adm-btn-sm">
+            ← QUAY LẠI DANH SÁCH ĐƠN
+        </a>
+    </div>
+</div>
+
+<!-- Tiêu đề Hóa đơn chuyên nghiệp chỉ hiển thị khi in -->
+<div class="print-only print-invoice-header">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <div style="font-family: 'Montserrat', sans-serif; font-size: 22px; font-weight: 900; letter-spacing: 1px;">
+                STRIDE<span style="color: #E51937;">LAB</span> SNEAKER RETAIL
+            </div>
+            <div class="small text-muted">Hệ thống bán lẻ giày thể thao &amp; thời trang chính hãng</div>
+            <div class="small">Website: www.stridelab.vn — Hotline: 1900 6868</div>
+        </div>
+        <div class="text-end">
+            <div style="font-family: 'Montserrat', sans-serif; font-size: 18px; font-weight: 800;">
+                HÓA ĐƠN BÁN HÀNG #@Model.MaHoaDon
+            </div>
+            <div class="small">Ngày lập: <strong>@Model.NgayLap.ToString("dd/MM/yyyy HH:mm")</strong></div>
+            <div class="small">Trạng thái: <strong>@Model.TrangThai.ToUpper()</strong> | Thanh toán: <strong>@Model.PhuongThucThanhToan.ToUpper()</strong></div>
+        </div>
+    </div>
 </div>
 
 <div class="row g-3">
     <!-- Cột Trái: Danh sách sản phẩm trong đơn -->
-    <div class="col-lg-8">
+    <div class="col-lg-8 print-full-width">
         <div class="adm-panel">
             <div class="adm-panel-head">
                 <h2 class="adm-panel-title mb-0">DANH SÁCH GIÀY KHÁCH ĐẶT MUA (@Model.ChiTietHoaDons.Sum(c => c.SoLuong) ĐÔI)</h2>
@@ -42,7 +68,7 @@
                             <tr>
                                 <td>
                                     <div class="d-flex align-items-center gap-3">
-                                        <img src="@(ct.BienTheSanPham?.SanPham?.HinhAnh)"
+                                        <img src="@(!string.IsNullOrWhiteSpace(ct.BienTheSanPham?.HinhAnh) ? ct.BienTheSanPham.HinhAnh : ct.BienTheSanPham?.SanPham?.HinhAnh)"
                                              alt="@(ct.BienTheSanPham?.SanPham?.TenSanPham)"
                                              class="adm-thumb-50" />
                                         <div>
@@ -91,7 +117,7 @@
     </div>
 
     <!-- Cột Phải: Thông tin khách nhận & Cập nhật trạng thái -->
-    <div class="col-lg-4">
+    <div class="col-lg-4 print-full-width">
         <div class="adm-panel mb-3">
             <div class="adm-panel-head">
                 <h2 class="adm-panel-title mb-0">THÔNG TIN GIAO HÀNG</h2>
@@ -113,18 +139,24 @@
                     <span class="adm-label d-block">PHƯƠNG THỨC THANH TOÁN:</span>
                     <span class="adm-badge adm-badge-outline">@Model.PhuongThucThanhToan.ToUpper()</span>
                 </div>
-                @if (Model.QuanTriVien != null)
+                @if (Model.KhachHang != null)
                 {
                     <div class="mt-3 pt-2 border-top small text-muted">
+                        Tài khoản khách hàng: <strong>@Model.KhachHang.HoTen</strong> (@Model.KhachHang.Email)
+                    </div>
+                }
+                @if (Model.QuanTriVien != null)
+                {
+                    <div class="mt-2 pt-2 border-top small text-muted">
                         Nhân viên duyệt gần nhất: <strong>@Model.QuanTriVien.HoTen</strong>
                     </div>
                 }
             </div>
         </div>
 
-        <div class="adm-panel">
+        <div class="adm-panel no-print">
             <div class="adm-panel-head">
-                <h2 class="adm-panel-title mb-0">DUYỆT & CẬP NHẬT TRẠNG THÁI</h2>
+                <h2 class="adm-panel-title mb-0">DUYỆT &amp; CẬP NHẬT TRẠNG THÁI</h2>
             </div>
             <div class="p-4">
                 <form asp-controller="Admin" asp-action="UpdateOrderStatus" method="post">
@@ -148,5 +180,22 @@
                 </form>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Phần chữ ký chỉ hiển thị khi in -->
+<div class="print-only print-invoice-sign">
+    <div class="row text-center pt-3 border-top border-dark">
+        <div class="col-6">
+            <div class="fw-bold text-uppercase small">NGƯỜI MUA HÀNG</div>
+            <div class="small text-muted">(Ký, ghi rõ họ tên)</div>
+        </div>
+        <div class="col-6">
+            <div class="fw-bold text-uppercase small">ĐẠI DIỆN STRIDELAB</div>
+            <div class="small text-muted">(Ký, đóng dấu xác nhận)</div>
+        </div>
+    </div>
+    <div class="text-center small text-muted mt-4">
+        Cảm ơn quý khách đã mua sắm tại StrideLab Sneaker Retail! Hỗ trợ đổi size trong 07 ngày với sản phẩm còn nguyên tem mác.
     </div>
 </div>

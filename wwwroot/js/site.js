@@ -163,7 +163,9 @@ function initProductDetailVariants() {
     if (!variants || !Array.isArray(variants) || variants.length === 0) return;
 
     const colorBtns = document.querySelectorAll('.variant-color-btn');
+    const thumbBtns = document.querySelectorAll('.variant-thumb-btn');
     const sizeBtns = document.querySelectorAll('.variant-size-btn');
+    const mainImg = document.getElementById('mainProductImage');
     const selectedColorNameEl = document.getElementById('selectedColorName');
     const selectedSizeNameEl = document.getElementById('selectedSizeName');
     const priceEl = document.getElementById('detailPrice');
@@ -202,6 +204,9 @@ function initProductDetailVariants() {
         colorBtns.forEach(cBtn => {
             cBtn.classList.toggle('active', parseInt(cBtn.getAttribute('data-color-id'), 10) === currentColorId);
         });
+        thumbBtns.forEach(tBtn => {
+            tBtn.classList.toggle('active', parseInt(tBtn.getAttribute('data-color-id'), 10) === currentColorId);
+        });
         sizeBtns.forEach(sBtn => {
             sBtn.classList.toggle('active', parseInt(sBtn.getAttribute('data-size-id'), 10) === currentSizeId);
         });
@@ -212,6 +217,20 @@ function initProductDetailVariants() {
             if (priceEl) priceEl.textContent = formatVND(activeVariant.GiaBan);
             if (skuEl) skuEl.textContent = activeVariant.MaSKU;
             if (variantIdInput) variantIdInput.value = activeVariant.MaBienThe;
+
+            const fallbackImg = window.PRODUCT_DEFAULT_IMAGE || mainImg?.getAttribute('data-default-image') || '';
+            const nextImg = (activeVariant.HinhAnh && activeVariant.HinhAnh.trim())
+                ? activeVariant.HinhAnh.trim()
+                : fallbackImg;
+
+            if (mainImg && nextImg && mainImg.getAttribute('src') !== nextImg) {
+                mainImg.style.opacity = '0.5';
+                mainImg.setAttribute('src', nextImg);
+                mainImg.alt = `${mainImg.alt.split(' - ')[0]} - ${activeVariant.TenMau}`;
+                setTimeout(() => {
+                    mainImg.style.opacity = '1';
+                }, 120);
+            }
 
             if (activeVariant.SoLuongTon > 0) {
                 if (stockBadgeEl) {
@@ -236,6 +255,13 @@ function initProductDetailVariants() {
     }
 
     colorBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            currentColorId = parseInt(btn.getAttribute('data-color-id'), 10);
+            refreshVariantState();
+        });
+    });
+
+    thumbBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             currentColorId = parseInt(btn.getAttribute('data-color-id'), 10);
             refreshVariantState();

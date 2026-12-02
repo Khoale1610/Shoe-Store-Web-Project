@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QL_ShopGiay.Data;
 using QL_ShopGiay.Helpers;
@@ -12,11 +13,31 @@ namespace QL_ShopGiay.Controllers
     {
         private readonly ShopGiayDbContext _context;
         private readonly IWebHostEnvironment _env;
+        private readonly PasswordHasher<QuanTriVien> _adminHasher = new();
 
         public AdminController(ShopGiayDbContext context, IWebHostEnvironment env)
         {
             _context = context;
             _env = env;
+        }
+
+        private async Task<QuanTriVien?> GetCurrentAdminAsync()
+        {
+            var adminId = HttpContext.Session.GetInt32("AdminId");
+            if (!adminId.HasValue)
+            {
+                return null;
+            }
+
+            return await _context.QuanTriViens.FirstOrDefaultAsync(q => q.MaAdmin == adminId.Value);
+        }
+
+        private async Task<bool> IsCurrentSuperAdminAsync()
+        {
+            var currentAdmin = await GetCurrentAdminAsync();
+            return currentAdmin != null
+                && currentAdmin.TrangThai
+                && string.Equals(currentAdmin.VaiTro, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
         }
 
         // =====================================================================
@@ -295,8 +316,10 @@ namespace QL_ShopGiay.Controllers
         // 2. QUẢN LÝ SẢN PHẨM (PRODUCTS)
         // =====================================================================
         [HttpGet]
-        public async Task<IActionResult> Products(string? tuKhoa, int? maDanhMuc)
+        public async Task<IActionResult> Products(string? tuKhoa, int? maDanhMuc, int page = 1)
         {
+            const int pageSize = 8;
+
             var query = _context.SanPhams
                 .Include(s => s.DanhMuc)
                 .Include(s => s.BienTheSanPhams)
@@ -316,12 +339,40 @@ namespace QL_ShopGiay.Controllers
                 query = query.Where(s => s.MaDanhMuc == maDanhMuc.Value || (s.DanhMuc != null && s.DanhMuc.MaDanhMucCha == maDanhMuc.Value));
             }
 
-            ViewBag.DanhSachDanhMuc = await _context.DanhMucs.OrderBy(d => d.MaDanhMuc).ToListAsync();
-            ViewBag.TuKhoa = tuKhoa;
-            ViewBag.MaDanhMuc = maDanhMuc;
+            int totalItems = await query.CountAsync();
+            int totalPages = totalItems <= 0 ? 1 : (int)Math.Ceiling((double)totalItems / pageSize);
+            page = Math.Clamp(page, 1, totalPages);
 
-            var products = await query.OrderByDescending(s => s.MaSanPham).ToListAsync();
-            return View(products);
+            var products = totalItems == 0
+                ? new List<SanPham>()
+                : await query
+                    .OrderByDescending(s => s.MaSanPham)
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
+
+            var vm = new AdminProductListViewModel
+            {
+                Products = products,
+                DanhSachDanhMuc = await _context.DanhMucs.OrderBy(d => d.MaDanhMuc).ToListAsync(),
+                TuKhoa = tuKhoa,
+                MaDanhMuc = maDanhMuc,
+                Pagination = new AdminPaginationViewModel
+                {
+                    ActionName = nameof(Products),
+                    CurrentPage = page,
+                    PageSize = pageSize,
+                    TotalItems = totalItems,
+                    ItemLabel = "sản phẩm",
+                    RouteValues = new Dictionary<string, string?>
+                    {
+                        ["tuKhoa"] = tuKhoa,
+                        ["maDanhMuc"] = maDanhMuc?.ToString()
+                    }
+                }
+            };
+
+            return View(vm);
         }
 
         private async Task PopulateProductFormLookupsAsync(ProductFormViewModel vm)
@@ -348,6 +399,16 @@ namespace QL_ShopGiay.Controllers
                 SelectedColorIds = new List<int> { 1, 2 }       // Mặc định chọn sẵn Đen, Trắng
             };
             await PopulateProductFormLookupsAsync(vm);
+            var colorMap = vm.TatCaMauSac.ToDictionary(m => m.MaMau);
+            vm.ColorImages = vm.SelectedColorIds
+                .Where(id => colorMap.ContainsKey(id))
+                .Select(id => new ColorImageInputViewModel
+                {
+                    MaMau = id,
+                    TenMau = colorMap[id].TenMau,
+                    MaHex = colorMap[id].MaHex ?? "#111827"
+                })
+                .ToList();
             return View(vm);
         }
 
@@ -373,6 +434,15 @@ namespace QL_ShopGiay.Controllers
             if (!ModelState.IsValid)
             {
                 await PopulateProductFormLookupsAsync(model);
+                var colorMapErr = model.TatCaMauSac.ToDictionary(m => m.MaMau);
+                foreach (var ci in model.ColorImages)
+                {
+                    if (colorMapErr.TryGetValue(ci.MaMau, out var mau))
+                    {
+                        ci.TenMau = mau.TenMau;
+                        ci.MaHex = mau.MaHex ?? "#111827";
+                    }
+                }
                 return View(model);
             }
 
@@ -382,6 +452,23 @@ namespace QL_ShopGiay.Controllers
             if (model.HinhAnhFile != null && model.HinhAnhFile.Length > 0)
             {
                 imagePath = await SaveUploadedImageAsync(model.HinhAnhFile);
+            }
+
+            // Xử lý ảnh riêng theo từng Màu sắc (nếu có upload hoặc nhập URL)
+            var colorImageMap = new Dictionary<int, string?>();
+            if (model.ColorImages != null)
+            {
+                foreach (var ci in model.ColorImages)
+                {
+                    if (ci.HinhAnhFile != null && ci.HinhAnhFile.Length > 0)
+                    {
+                        colorImageMap[ci.MaMau] = await SaveUploadedImageAsync(ci.HinhAnhFile);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(ci.HinhAnh))
+                    {
+                        colorImageMap[ci.MaMau] = ci.HinhAnh.Trim();
+                    }
+                }
             }
 
             var nhanNoiBat = model.NhanNoiBatList != null && model.NhanNoiBatList.Any()
@@ -408,6 +495,10 @@ namespace QL_ShopGiay.Controllers
             int stockPerVariant = model.TrangThaiHang == "HetHang" ? 0 : Math.Max(0, model.SoLuongTonMoiBienThe);
             foreach (var colorId in model.SelectedColorIds!.Distinct())
             {
+                string? variantImage = colorImageMap.TryGetValue(colorId, out var cImg) && !string.IsNullOrWhiteSpace(cImg)
+                    ? cImg
+                    : imagePath;
+
                 foreach (var sizeId in model.SelectedSizeIds!.Distinct())
                 {
                     var bt = new BienTheSanPham
@@ -417,7 +508,8 @@ namespace QL_ShopGiay.Controllers
                         MaKichCo = sizeId,
                         SoLuongTon = stockPerVariant,
                         GiaBan = model.GiaBanMacDinh,
-                        MaSKU = $"SP{sanPham.MaSanPham}-M{colorId}-S{sizeId}"
+                        MaSKU = $"SP{sanPham.MaSanPham}-M{colorId}-S{sizeId}",
+                        HinhAnh = variantImage
                     };
                     _context.BienTheSanPhams.Add(bt);
                 }
@@ -434,6 +526,11 @@ namespace QL_ShopGiay.Controllers
         {
             var sp = await _context.SanPhams
                 .Include(s => s.BienTheSanPhams)
+                    .ThenInclude(b => b.MauSac)
+                .Include(s => s.BienTheSanPhams)
+                    .ThenInclude(b => b.KichCo)
+                .Include(s => s.BienTheSanPhams)
+                    .ThenInclude(b => b.ChiTietHoaDons)
                 .FirstOrDefaultAsync(s => s.MaSanPham == id);
 
             if (sp == null)
@@ -463,10 +560,48 @@ namespace QL_ShopGiay.Controllers
                     : new List<string>(),
                 SelectedSizeIds = existingSizes,
                 SelectedColorIds = existingColors,
-                MoTa = sp.MoTa
+                MoTa = sp.MoTa,
+                BienThes = sp.BienTheSanPhams
+                    .OrderBy(b => b.MaMau)
+                    .ThenBy(b => b.MaKichCo)
+                    .Select(b => new ProductVariantEditViewModel
+                    {
+                        MaBienThe = b.MaBienThe,
+                        MaMau = b.MaMau,
+                        TenMau = b.MauSac?.TenMau ?? $"Màu #{b.MaMau}",
+                        MaHex = b.MauSac?.MaHex ?? "#111827",
+                        MaKichCo = b.MaKichCo,
+                        SoKichCo = b.KichCo?.SoKichCo ?? b.MaKichCo.ToString(),
+                        MaSKU = b.MaSKU,
+                        GiaBan = b.GiaBan,
+                        SoLuongTon = b.SoLuongTon,
+                        HinhAnh = b.HinhAnh,
+                        DaCoHoaDon = b.ChiTietHoaDons != null && b.ChiTietHoaDons.Any()
+                    })
+                    .ToList()
             };
 
             await PopulateProductFormLookupsAsync(vm);
+            var colorLookup = vm.TatCaMauSac.ToDictionary(m => m.MaMau);
+            vm.ColorImages = existingColors
+                .OrderBy(cId => cId)
+                .Select(cId =>
+                {
+                    colorLookup.TryGetValue(cId, out var mau);
+                    var firstColorImg = sp.BienTheSanPhams
+                        .Where(b => b.MaMau == cId && !string.IsNullOrWhiteSpace(b.HinhAnh))
+                        .Select(b => b.HinhAnh)
+                        .FirstOrDefault();
+                    return new ColorImageInputViewModel
+                    {
+                        MaMau = cId,
+                        TenMau = mau?.TenMau ?? $"Màu #{cId}",
+                        MaHex = mau?.MaHex ?? "#111827",
+                        HinhAnh = firstColorImg
+                    };
+                })
+                .ToList();
+
             return View(vm);
         }
 
@@ -484,11 +619,8 @@ namespace QL_ShopGiay.Controllers
                 ModelState.AddModelError("SelectedColorIds", "Vui lòng tích chọn ít nhất 1 Màu sắc cho sản phẩm.");
             }
 
-            if (!ModelState.IsValid)
-            {
-                await PopulateProductFormLookupsAsync(model);
-                return View(model);
-            }
+            var selectedSizes = (model.SelectedSizeIds ?? new List<int>()).Distinct().ToHashSet();
+            var selectedColors = (model.SelectedColorIds ?? new List<int>()).Distinct().ToHashSet();
 
             var sp = await _context.SanPhams
                 .Include(s => s.BienTheSanPhams)
@@ -498,6 +630,149 @@ namespace QL_ShopGiay.Controllers
             if (sp == null)
             {
                 return NotFound();
+            }
+
+            // Lọc & kiểm tra hợp lệ các biến thể được gửi lên từ bảng chi tiết
+            var submittedVariants = new Dictionary<(int MaMau, int MaKichCo), ProductVariantEditViewModel>();
+            if (model.BienThes != null)
+            {
+                for (int i = 0; i < model.BienThes.Count; i++)
+                {
+                    var item = model.BienThes[i];
+                    if (!selectedColors.Contains(item.MaMau) || !selectedSizes.Contains(item.MaKichCo))
+                    {
+                        continue;
+                    }
+
+                    if (item.GiaBan < 10000 || item.GiaBan > 100000000)
+                    {
+                        ModelState.AddModelError($"BienThes[{i}].GiaBan", $"Giá bán cho biến thể (Màu #{item.MaMau} - Size #{item.MaKichCo}) phải từ 10,000₫ đến 100,000,000₫.");
+                    }
+
+                    if (item.SoLuongTon < 0 || item.SoLuongTon > 100000)
+                    {
+                        ModelState.AddModelError($"BienThes[{i}].SoLuongTon", $"Số lượng tồn kho cho biến thể phải từ 0 đến 100,000.");
+                    }
+
+                    var normalizedSku = string.IsNullOrWhiteSpace(item.MaSKU)
+                        ? $"SP{sp.MaSanPham}-M{item.MaMau}-S{item.MaKichCo}"
+                        : item.MaSKU.Trim();
+                    item.MaSKU = normalizedSku;
+
+                    submittedVariants[(item.MaMau, item.MaKichCo)] = item;
+                }
+            }
+
+            // Kiểm tra trùng lặp Mã SKU giữa các biến thể đang giữ/thêm mới và trong toàn bộ CSDL
+            var fallbackStock = model.TrangThaiHang == "HetHang" ? 0 : Math.Max(0, model.SoLuongTonMoiBienThe);
+            var targetSkus = new Dictionary<string, (int MaMau, int MaKichCo)>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var colorId in selectedColors)
+            {
+                foreach (var sizeId in selectedSizes)
+                {
+                    string sku = submittedVariants.TryGetValue((colorId, sizeId), out var row) && !string.IsNullOrWhiteSpace(row.MaSKU)
+                        ? row.MaSKU!
+                        : $"SP{sp.MaSanPham}-M{colorId}-S{sizeId}";
+
+                    if (!targetSkus.TryAdd(sku, (colorId, sizeId)))
+                    {
+                        ModelState.AddModelError("", $"Mã SKU '{sku}' đang bị trùng lặp giữa hai biến thể trong sản phẩm này.");
+                    }
+                }
+            }
+
+            if (targetSkus.Any())
+            {
+                var skuList = targetSkus.Keys.ToList();
+                // Các biến thể cũ đã bỏ chọn nhưng vẫn giữ lại do có ChiTietHoaDon
+                var retainedInactiveSkus = sp.BienTheSanPhams
+                    .Where(b => !(selectedColors.Contains(b.MaMau) && selectedSizes.Contains(b.MaKichCo))
+                                && b.ChiTietHoaDons != null && b.ChiTietHoaDons.Any()
+                                && !string.IsNullOrWhiteSpace(b.MaSKU))
+                    .Select(b => b.MaSKU!)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var sku in skuList)
+                {
+                    if (retainedInactiveSkus.Contains(sku))
+                    {
+                        ModelState.AddModelError("", $"Mã SKU '{sku}' đang thuộc một biến thể cũ có lịch sử hóa đơn của sản phẩm này.");
+                    }
+                }
+
+                var externalDuplicateSkus = await _context.BienTheSanPhams
+                    .Where(b => b.MaSanPham != sp.MaSanPham && b.MaSKU != null && skuList.Contains(b.MaSKU))
+                    .Select(b => b.MaSKU!)
+                    .ToListAsync();
+
+                foreach (var dupSku in externalDuplicateSkus)
+                {
+                    ModelState.AddModelError("", $"Mã SKU '{dupSku}' đã tồn tại ở một sản phẩm khác trong hệ thống.");
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                await PopulateProductFormLookupsAsync(model);
+                var colorMap = model.TatCaMauSac.ToDictionary(m => m.MaMau);
+                var sizeMap = model.TatCaKichCo.ToDictionary(k => k.MaKichCo);
+
+                if (model.BienThes == null || !model.BienThes.Any())
+                {
+                    model.BienThes = new List<ProductVariantEditViewModel>();
+                    foreach (var colorId in selectedColors.OrderBy(x => x))
+                    {
+                        foreach (var sizeId in selectedSizes.OrderBy(x => x))
+                        {
+                            var existing = sp.BienTheSanPhams.FirstOrDefault(b => b.MaMau == colorId && b.MaKichCo == sizeId);
+                            colorMap.TryGetValue(colorId, out var mau);
+                            sizeMap.TryGetValue(sizeId, out var kc);
+                            model.BienThes.Add(new ProductVariantEditViewModel
+                            {
+                                MaBienThe = existing?.MaBienThe ?? 0,
+                                MaMau = colorId,
+                                TenMau = mau?.TenMau ?? $"Màu #{colorId}",
+                                MaHex = mau?.MaHex ?? "#111827",
+                                MaKichCo = sizeId,
+                                SoKichCo = kc?.SoKichCo ?? sizeId.ToString(),
+                                MaSKU = existing?.MaSKU ?? $"SP{sp.MaSanPham}-M{colorId}-S{sizeId}",
+                                GiaBan = existing?.GiaBan ?? model.GiaBanMacDinh,
+                                SoLuongTon = existing?.SoLuongTon ?? fallbackStock,
+                                DaCoHoaDon = existing?.ChiTietHoaDons != null && existing.ChiTietHoaDons.Any()
+                            });
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (var bt in model.BienThes)
+                    {
+                        if (colorMap.TryGetValue(bt.MaMau, out var mau))
+                        {
+                            bt.TenMau = mau.TenMau;
+                            bt.MaHex = mau.MaHex ?? "#111827";
+                        }
+                        if (sizeMap.TryGetValue(bt.MaKichCo, out var kc))
+                        {
+                            bt.SoKichCo = kc.SoKichCo;
+                        }
+                    }
+                }
+
+                if (model.ColorImages != null)
+                {
+                    foreach (var ci in model.ColorImages)
+                    {
+                        if (colorMap.TryGetValue(ci.MaMau, out var mau))
+                        {
+                            ci.TenMau = mau.TenMau;
+                            ci.MaHex = mau.MaHex ?? "#111827";
+                        }
+                    }
+                }
+
+                return View(model);
             }
 
             // Nếu có upload ảnh mới thì lưu file mới vào wwwroot/uploads/products
@@ -510,6 +785,57 @@ namespace QL_ShopGiay.Controllers
                 sp.HinhAnh = model.HinhAnhHienTai.Trim();
             }
 
+            // Xử lý ảnh upload hoặc URL theo từng Màu sắc (áp dụng cho các biến thể cùng màu)
+            var colorUploadedImages = new Dictionary<int, string>();
+            var colorUrlImages = new Dictionary<int, string>();
+            if (model.ColorImages != null)
+            {
+                foreach (var ci in model.ColorImages)
+                {
+                    if (!selectedColors.Contains(ci.MaMau)) continue;
+
+                    if (ci.HinhAnhFile != null && ci.HinhAnhFile.Length > 0)
+                    {
+                        colorUploadedImages[ci.MaMau] = await SaveUploadedImageAsync(ci.HinhAnhFile);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(ci.HinhAnh))
+                    {
+                        colorUrlImages[ci.MaMau] = ci.HinhAnh.Trim();
+                    }
+                }
+            }
+
+            // Xử lý upload file ảnh riêng cho từng biến thể nếu có
+            var variantUploadedImages = new Dictionary<(int MaMau, int MaKichCo), string>();
+            foreach (var kv in submittedVariants)
+            {
+                if (kv.Value.HinhAnhFile != null && kv.Value.HinhAnhFile.Length > 0)
+                {
+                    variantUploadedImages[kv.Key] = await SaveUploadedImageAsync(kv.Value.HinhAnhFile);
+                }
+            }
+
+            string? ResolveVariantImage(int colorId, int sizeId, ProductVariantEditViewModel? submittedRow)
+            {
+                if (variantUploadedImages.TryGetValue((colorId, sizeId), out var varFileImg))
+                {
+                    return varFileImg;
+                }
+                if (colorUploadedImages.TryGetValue(colorId, out var colFileImg))
+                {
+                    return colFileImg;
+                }
+                if (submittedRow != null && !string.IsNullOrWhiteSpace(submittedRow.HinhAnh))
+                {
+                    return submittedRow.HinhAnh.Trim();
+                }
+                if (colorUrlImages.TryGetValue(colorId, out var colUrlImg))
+                {
+                    return colUrlImg;
+                }
+                return null;
+            }
+
             sp.TenSanPham = model.TenSanPham.Trim();
             sp.MaDanhMuc = model.MaDanhMuc;
             sp.ThuongHieu = model.ThuongHieu.Trim();
@@ -520,18 +846,30 @@ namespace QL_ShopGiay.Controllers
                 : null;
             sp.MoTa = model.MoTa?.Trim();
 
-            int targetStock = model.TrangThaiHang == "HetHang" ? 0 : Math.Max(0, model.SoLuongTonMoiBienThe);
-            var selectedSizes = model.SelectedSizeIds!.Distinct().ToHashSet();
-            var selectedColors = model.SelectedColorIds!.Distinct().ToHashSet();
+            int activeVariantCount = 0;
 
-            // Cập nhật hoặc xóa các biến thể hiện có
+            // Cập nhật hoặc xóa các biến thể hiện có (ưu tiên giá bán, tồn kho & hình ảnh riêng từng biến thể)
             foreach (var existingBt in sp.BienTheSanPhams.ToList())
             {
                 bool keep = selectedColors.Contains(existingBt.MaMau) && selectedSizes.Contains(existingBt.MaKichCo);
                 if (keep)
                 {
-                    existingBt.GiaBan = model.GiaBanMacDinh;
-                    existingBt.SoLuongTon = targetStock;
+                    if (submittedVariants.TryGetValue((existingBt.MaMau, existingBt.MaKichCo), out var row))
+                    {
+                        existingBt.GiaBan = row.GiaBan;
+                        existingBt.SoLuongTon = row.SoLuongTon;
+                        existingBt.MaSKU = string.IsNullOrWhiteSpace(row.MaSKU)
+                            ? $"SP{sp.MaSanPham}-M{existingBt.MaMau}-S{existingBt.MaKichCo}"
+                            : row.MaSKU.Trim();
+                        existingBt.HinhAnh = ResolveVariantImage(existingBt.MaMau, existingBt.MaKichCo, row);
+                    }
+                    else
+                    {
+                        existingBt.GiaBan = model.GiaBanMacDinh;
+                        existingBt.SoLuongTon = fallbackStock;
+                        existingBt.HinhAnh = ResolveVariantImage(existingBt.MaMau, existingBt.MaKichCo, null) ?? existingBt.HinhAnh;
+                    }
+                    activeVariantCount++;
                 }
                 else
                 {
@@ -548,28 +886,33 @@ namespace QL_ShopGiay.Controllers
             }
 
             // Thêm mới các tổ hợp Màu x Size chưa có
-            foreach (var colorId in selectedColors)
+            foreach (var colorId in selectedColors.OrderBy(x => x))
             {
-                foreach (var sizeId in selectedSizes)
+                foreach (var sizeId in selectedSizes.OrderBy(x => x))
                 {
                     bool exists = sp.BienTheSanPhams.Any(b => b.MaMau == colorId && b.MaKichCo == sizeId);
                     if (!exists)
                     {
+                        bool hasSubmitted = submittedVariants.TryGetValue((colorId, sizeId), out var row);
                         _context.BienTheSanPhams.Add(new BienTheSanPham
                         {
                             MaSanPham = sp.MaSanPham,
                             MaMau = colorId,
                             MaKichCo = sizeId,
-                            GiaBan = model.GiaBanMacDinh,
-                            SoLuongTon = targetStock,
-                            MaSKU = $"SP{sp.MaSanPham}-M{colorId}-S{sizeId}"
+                            GiaBan = hasSubmitted ? row!.GiaBan : model.GiaBanMacDinh,
+                            SoLuongTon = hasSubmitted ? row!.SoLuongTon : fallbackStock,
+                            MaSKU = hasSubmitted && !string.IsNullOrWhiteSpace(row!.MaSKU)
+                                ? row.MaSKU.Trim()
+                                : $"SP{sp.MaSanPham}-M{colorId}-S{sizeId}",
+                            HinhAnh = ResolveVariantImage(colorId, sizeId, row)
                         });
+                        activeVariantCount++;
                     }
                 }
             }
 
             await _context.SaveChangesAsync();
-            TempData["ToastSuccess"] = $"Đã cập nhật sản phẩm '{sp.TenSanPham}' thành công!";
+            TempData["ToastSuccess"] = $"Đã cập nhật sản phẩm '{sp.TenSanPham}' cùng {activeVariantCount} biến thể thành công!";
             return RedirectToAction(nameof(Products));
         }
 
@@ -631,8 +974,15 @@ namespace QL_ShopGiay.Controllers
         // 3. QUẢN LÝ ĐƠN HÀNG (ORDERS)
         // =====================================================================
         [HttpGet]
-        public async Task<IActionResult> Orders(string? trangThai, string? tuKhoa)
+        public async Task<IActionResult> Orders(string? trangThai, string? tuKhoa, int page = 1)
         {
+            const int pageSize = 8;
+
+            var statusCounts = await _context.HoaDons
+                .GroupBy(h => h.TrangThai)
+                .Select(g => new { TrangThai = g.Key, Count = g.Count() })
+                .ToListAsync();
+
             var query = _context.HoaDons
                 .Include(h => h.KhachHang)
                 .Include(h => h.QuanTriVien)
@@ -654,11 +1004,44 @@ namespace QL_ShopGiay.Controllers
                     h.MaHoaDon.ToString() == kw);
             }
 
-            ViewBag.TrangThai = trangThai;
-            ViewBag.TuKhoa = tuKhoa;
+            int totalItems = await query.CountAsync();
+            int totalPages = totalItems <= 0 ? 1 : (int)Math.Ceiling((double)totalItems / pageSize);
+            page = Math.Clamp(page, 1, totalPages);
 
-            var orders = await query.OrderByDescending(h => h.NgayLap).ToListAsync();
-            return View(orders);
+            var orders = totalItems == 0
+                ? new List<HoaDon>()
+                : await query
+                    .OrderByDescending(h => h.NgayLap)
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
+
+            var vm = new AdminOrderListViewModel
+            {
+                Orders = orders,
+                TrangThai = trangThai,
+                TuKhoa = tuKhoa,
+                TotalAllOrders = statusCounts.Sum(x => x.Count),
+                CountChoXacNhan = statusCounts.FirstOrDefault(x => x.TrangThai == "Chờ xác nhận")?.Count ?? 0,
+                CountDangGiao = statusCounts.FirstOrDefault(x => x.TrangThai == "Đang giao")?.Count ?? 0,
+                CountHoanThanh = statusCounts.FirstOrDefault(x => x.TrangThai == "Hoàn thành")?.Count ?? 0,
+                CountDaHuy = statusCounts.FirstOrDefault(x => x.TrangThai == "Đã hủy")?.Count ?? 0,
+                Pagination = new AdminPaginationViewModel
+                {
+                    ActionName = nameof(Orders),
+                    CurrentPage = page,
+                    PageSize = pageSize,
+                    TotalItems = totalItems,
+                    ItemLabel = "đơn hàng",
+                    RouteValues = new Dictionary<string, string?>
+                    {
+                        ["trangThai"] = trangThai,
+                        ["tuKhoa"] = tuKhoa
+                    }
+                }
+            };
+
+            return View(vm);
         }
 
         [HttpGet]
@@ -689,7 +1072,13 @@ namespace QL_ShopGiay.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UpdateOrderStatus(int maHoaDon, string trangThaiMoi, string? returnToDetail)
+        public async Task<IActionResult> UpdateOrderStatus(
+            int maHoaDon,
+            string trangThaiMoi,
+            string? returnToDetail,
+            string? trangThaiFilter = null,
+            string? tuKhoa = null,
+            int? page = null)
         {
             var hoaDon = await _context.HoaDons
                 .Include(h => h.ChiTietHoaDons)
@@ -699,7 +1088,7 @@ namespace QL_ShopGiay.Controllers
             if (hoaDon == null)
             {
                 TempData["ToastWarning"] = "Không tìm thấy đơn hàng cần cập nhật.";
-                return RedirectToAction(nameof(Orders));
+                return RedirectToAction(nameof(Orders), new { trangThai = trangThaiFilter, tuKhoa, page });
             }
 
             var trangThaiCu = hoaDon.TrangThai;
@@ -737,7 +1126,7 @@ namespace QL_ShopGiay.Controllers
             {
                 return RedirectToAction(nameof(OrderDetail), new { id = maHoaDon });
             }
-            return RedirectToAction(nameof(Orders));
+            return RedirectToAction(nameof(Orders), new { trangThai = trangThaiFilter, tuKhoa, page });
         }
 
         // =====================================================================
@@ -885,6 +1274,282 @@ namespace QL_ShopGiay.Controllers
 
             TempData["ToastSuccess"] = $"Đã xóa mã khuyến mãi '{km.MaCode}' thành công!";
             return RedirectToAction(nameof(Promotions));
+        }
+
+        // =====================================================================
+        // 6. QUẢN LÝ KHÁCH HÀNG (CUSTOMERS)
+        // =====================================================================
+        [HttpGet]
+        public async Task<IActionResult> Customers(string? tuKhoa, int page = 1)
+        {
+            const int pageSize = 10;
+
+            var query = _context.KhachHangs.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+            {
+                var kw = tuKhoa.Trim();
+                query = query.Where(k =>
+                    k.HoTen.Contains(kw) ||
+                    k.Email.Contains(kw) ||
+                    k.SoDienThoai.Contains(kw) ||
+                    (k.DiaChi != null && k.DiaChi.Contains(kw)) ||
+                    k.MaKhachHang.ToString() == kw);
+            }
+
+            int totalItems = await query.CountAsync();
+            int totalPages = totalItems <= 0 ? 1 : (int)Math.Ceiling((double)totalItems / pageSize);
+            page = Math.Clamp(page, 1, totalPages);
+
+            var customers = totalItems == 0
+                ? new List<CustomerListItemViewModel>()
+                : await query
+                    .OrderByDescending(k => k.NgayTao)
+                    .ThenByDescending(k => k.MaKhachHang)
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .Select(k => new CustomerListItemViewModel
+                    {
+                        MaKhachHang = k.MaKhachHang,
+                        HoTen = k.HoTen,
+                        Email = k.Email,
+                        SoDienThoai = k.SoDienThoai,
+                        DiaChi = k.DiaChi,
+                        NgayTao = k.NgayTao,
+                        TongSoDon = k.HoaDons.Count(),
+                        SoDonHoanThanh = k.HoaDons.Count(h => h.TrangThai == "Hoàn thành"),
+                        SoDonDaHuy = k.HoaDons.Count(h => h.TrangThai == "Đã hủy"),
+                        TongChiTieu = k.HoaDons
+                            .Where(h => h.TrangThai != "Đã hủy")
+                            .Sum(h => (decimal?)h.TongTien) ?? 0m,
+                        NgayDatGanNhat = k.HoaDons
+                            .OrderByDescending(h => h.NgayLap)
+                            .Select(h => (DateTime?)h.NgayLap)
+                            .FirstOrDefault()
+                    })
+                    .ToListAsync();
+
+            var vm = new AdminCustomerListViewModel
+            {
+                Customers = customers,
+                TuKhoa = tuKhoa,
+                TongKhachHangHeThong = await _context.KhachHangs.CountAsync(),
+                TongDonTuKhachThanhVien = await _context.HoaDons.CountAsync(h => h.MaKhachHang != null),
+                TongChiTieuHeThong = await _context.HoaDons
+                    .Where(h => h.MaKhachHang != null && h.TrangThai != "Đã hủy")
+                    .SumAsync(h => (decimal?)h.TongTien) ?? 0m,
+                Pagination = new AdminPaginationViewModel
+                {
+                    ActionName = nameof(Customers),
+                    CurrentPage = page,
+                    PageSize = pageSize,
+                    TotalItems = totalItems,
+                    ItemLabel = "khách hàng",
+                    RouteValues = new Dictionary<string, string?>
+                    {
+                        ["tuKhoa"] = tuKhoa
+                    }
+                }
+            };
+
+            return View(vm);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> CustomerDetail(int id)
+        {
+            var kh = await _context.KhachHangs
+                .Include(k => k.HoaDons)
+                    .ThenInclude(h => h.KhuyenMai)
+                .Include(k => k.HoaDons)
+                    .ThenInclude(h => h.ChiTietHoaDons)
+                .FirstOrDefaultAsync(k => k.MaKhachHang == id);
+
+            if (kh == null)
+            {
+                return NotFound();
+            }
+
+            var orders = kh.HoaDons
+                .OrderByDescending(h => h.NgayLap)
+                .ToList();
+
+            var vm = new CustomerDetailViewModel
+            {
+                KhachHang = kh,
+                TongSoDon = orders.Count,
+                SoDonHoanThanh = orders.Count(h => h.TrangThai == "Hoàn thành"),
+                SoDonDaHuy = orders.Count(h => h.TrangThai == "Đã hủy"),
+                TongChiTieu = orders.Where(h => h.TrangThai != "Đã hủy").Sum(h => h.TongTien),
+                LichSuDonHang = orders
+            };
+
+            return View(vm);
+        }
+
+        // =====================================================================
+        // 7. QUẢN LÝ NHÂN VIÊN & PHÂN QUYỀN (STAFF / QUANTRIVIEN)
+        // =====================================================================
+        [HttpGet]
+        public async Task<IActionResult> Staff(string? tuKhoa, string? vaiTro)
+        {
+            var currentAdmin = await GetCurrentAdminAsync();
+            bool isSuperAdmin = currentAdmin != null
+                && currentAdmin.TrangThai
+                && string.Equals(currentAdmin.VaiTro, "SuperAdmin", StringComparison.OrdinalIgnoreCase);
+
+            var allAdmins = _context.QuanTriViens.AsQueryable();
+
+            int tongTaiKhoan = await allAdmins.CountAsync();
+            int soSuperAdmin = await allAdmins.CountAsync(q => q.VaiTro == "SuperAdmin");
+            int soNhanVien = await allAdmins.CountAsync(q => q.VaiTro == "NhanVien");
+            int soDangHoatDong = await allAdmins.CountAsync(q => q.TrangThai);
+            int soBiKhoa = await allAdmins.CountAsync(q => !q.TrangThai);
+
+            var query = _context.QuanTriViens.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(tuKhoa))
+            {
+                var kw = tuKhoa.Trim();
+                query = query.Where(q =>
+                    q.TenDangNhap.Contains(kw) ||
+                    q.HoTen.Contains(kw) ||
+                    (q.Email != null && q.Email.Contains(kw)) ||
+                    (q.SoDienThoai != null && q.SoDienThoai.Contains(kw)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(vaiTro))
+            {
+                query = query.Where(q => q.VaiTro == vaiTro);
+            }
+
+            var staffMembers = await query
+                .OrderBy(q => q.VaiTro == "SuperAdmin" ? 0 : 1)
+                .ThenBy(q => q.MaAdmin)
+                .Select(q => new StaffListItemViewModel
+                {
+                    MaAdmin = q.MaAdmin,
+                    TenDangNhap = q.TenDangNhap,
+                    HoTen = q.HoTen,
+                    Email = q.Email,
+                    SoDienThoai = q.SoDienThoai,
+                    VaiTro = q.VaiTro,
+                    TrangThai = q.TrangThai,
+                    NgayTao = q.NgayTao,
+                    SoDonDaDuyet = q.HoaDons.Count()
+                })
+                .ToListAsync();
+
+            var vm = new AdminStaffListViewModel
+            {
+                StaffMembers = staffMembers,
+                IsCurrentSuperAdmin = isSuperAdmin,
+                CurrentAdminId = currentAdmin?.MaAdmin ?? 0,
+                TuKhoa = tuKhoa,
+                VaiTroFilter = vaiTro,
+                TongTaiKhoan = tongTaiKhoan,
+                SoSuperAdmin = soSuperAdmin,
+                SoNhanVien = soNhanVien,
+                SoDangHoatDong = soDangHoatDong,
+                SoBiKhoa = soBiKhoa
+            };
+
+            return View(vm);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> CreateStaff()
+        {
+            if (!await IsCurrentSuperAdminAsync())
+            {
+                TempData["ToastWarning"] = "Truy cập bị từ chối! Chỉ tài khoản SuperAdmin mới có quyền thêm nhân viên mới.";
+                return RedirectToAction(nameof(Staff));
+            }
+
+            return View(new CreateStaffViewModel());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateStaff(CreateStaffViewModel model)
+        {
+            if (!await IsCurrentSuperAdminAsync())
+            {
+                TempData["ToastWarning"] = "Truy cập bị từ chối! Chỉ tài khoản SuperAdmin mới có quyền thêm nhân viên mới.";
+                return RedirectToAction(nameof(Staff));
+            }
+
+            var normalizedUsername = model.TenDangNhap?.Trim() ?? string.Empty;
+            var normalizedEmail = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
+
+            if (!string.IsNullOrEmpty(normalizedUsername) &&
+                await _context.QuanTriViens.AnyAsync(q => q.TenDangNhap.ToLower() == normalizedUsername.ToLower()))
+            {
+                ModelState.AddModelError(nameof(model.TenDangNhap), $"Tên đăng nhập '{normalizedUsername}' đã tồn tại trên hệ thống.");
+            }
+
+            if (!string.IsNullOrEmpty(normalizedEmail) &&
+                await _context.QuanTriViens.AnyAsync(q => q.Email != null && q.Email.ToLower() == normalizedEmail.ToLower()))
+            {
+                ModelState.AddModelError(nameof(model.Email), $"Email '{normalizedEmail}' đã được sử dụng bởi một tài khoản quản trị khác.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var staff = new QuanTriVien
+            {
+                TenDangNhap = normalizedUsername,
+                HoTen = model.HoTen.Trim(),
+                Email = normalizedEmail,
+                SoDienThoai = string.IsNullOrWhiteSpace(model.SoDienThoai) ? null : model.SoDienThoai.Trim(),
+                VaiTro = "NhanVien",
+                TrangThai = model.TrangThai,
+                NgayTao = DateTime.Now
+            };
+            staff.MatKhau = _adminHasher.HashPassword(staff, model.MatKhau);
+
+            _context.QuanTriViens.Add(staff);
+            await _context.SaveChangesAsync();
+
+            TempData["ToastSuccess"] = $"Đã thêm tài khoản nhân viên '{staff.HoTen}' (@{staff.TenDangNhap}) thành công!";
+            return RedirectToAction(nameof(Staff));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleStaffStatus(int id)
+        {
+            var currentAdmin = await GetCurrentAdminAsync();
+            if (currentAdmin == null || !currentAdmin.TrangThai || !string.Equals(currentAdmin.VaiTro, "SuperAdmin", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ToastWarning"] = "Truy cập bị từ chối! Chỉ tài khoản SuperAdmin mới có quyền khóa hoặc mở khóa nhân viên.";
+                return RedirectToAction(nameof(Staff));
+            }
+
+            var target = await _context.QuanTriViens.FindAsync(id);
+            if (target == null)
+            {
+                TempData["ToastWarning"] = "Không tìm thấy tài khoản nhân viên cần cập nhật.";
+                return RedirectToAction(nameof(Staff));
+            }
+
+            if (target.MaAdmin == currentAdmin.MaAdmin || !string.Equals(target.VaiTro, "NhanVien", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ToastWarning"] = "Không thể khóa hoặc mở khóa tài khoản SuperAdmin! Chỉ được phép thao tác trên tài khoản NhanVien.";
+                return RedirectToAction(nameof(Staff));
+            }
+
+            target.TrangThai = !target.TrangThai;
+            await _context.SaveChangesAsync();
+
+            TempData["ToastSuccess"] = target.TrangThai
+                ? $"Đã mở khóa tài khoản nhân viên '{target.HoTen}' (@{target.TenDangNhap})."
+                : $"Đã khóa tài khoản nhân viên '{target.HoTen}' (@{target.TenDangNhap}).";
+
+            return RedirectToAction(nameof(Staff));
         }
     }
 }

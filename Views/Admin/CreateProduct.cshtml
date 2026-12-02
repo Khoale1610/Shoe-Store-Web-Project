@@ -1,4 +1,5 @@
-﻿@model ProductFormViewModel
+﻿@using System.Globalization
+@model ProductFormViewModel
 @{
     Layout = "_AdminLayout";
     ViewData["Title"] = "THÊM SẢN PHẨM MỚI";
@@ -59,13 +60,13 @@
 
                         <div class="col-md-3">
                             <label asp-for="GiaGoc" class="adm-label">GIÁ GỐC NIÊM YẾT (₫) <span class="text-sale">*</span></label>
-                            <input asp-for="GiaGoc" type="number" step="10000" class="adm-input" />
+                            <input asp-for="GiaGoc" type="number" step="10000" class="adm-input" value="@Model.GiaGoc.ToString("0.##", CultureInfo.InvariantCulture)" />
                             <span asp-validation-for="GiaGoc" class="text-sale small"></span>
                         </div>
 
                         <div class="col-md-3">
                             <label asp-for="GiaBanMacDinh" class="adm-label">GIÁ BÁN THỰC TẾ (₫) <span class="text-sale">*</span></label>
-                            <input asp-for="GiaBanMacDinh" type="number" step="10000" class="adm-input fw-bold text-sale" />
+                            <input asp-for="GiaBanMacDinh" type="number" step="10000" class="adm-input fw-bold text-sale" value="@Model.GiaBanMacDinh.ToString("0.##", CultureInfo.InvariantCulture)" />
                             <span asp-validation-for="GiaBanMacDinh" class="text-sale small"></span>
                         </div>
 
@@ -160,12 +161,53 @@
                                     {
                                         bool isChecked = Model.SelectedColorIds.Contains(mau.MaMau);
                                         <label class="adm-choice-tile">
-                                            <input type="checkbox" name="SelectedColorIds" value="@mau.MaMau" checked="@isChecked" />
+                                            <input type="checkbox" class="create-color-cb" name="SelectedColorIds" value="@mau.MaMau" checked="@isChecked" />
                                             <span class="d-inline-flex align-items-center gap-2">
                                                 <i class="color-dot" style="background-color: @mau.MaHex;"></i>
                                                 @mau.TenMau.ToUpper()
                                             </span>
                                         </label>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 6. ẢNH RIÊNG THEO TỪNG MÀU SẮC (TÙY CHỌN) -->
+                        <div class="col-12">
+                            <div class="adm-field-box">
+                                <label class="adm-label mb-1">ẢNH RIÊNG THEO TỪNG MÀU SẮC (TÙY CHỌN)</label>
+                                <p class="small text-muted mb-3">
+                                    Nếu để trống, các biến thể của màu đó sẽ tự động dùng ảnh đại diện sản phẩm bên phải.
+                                </p>
+                                <div class="row g-3" id="createColorImagesContainer">
+                                    @{
+                                        var colorImgMap = Model.ColorImages.ToDictionary(c => c.MaMau);
+                                    }
+                                    @for (int i = 0; i < Model.SelectedColorIds.Count; i++)
+                                    {
+                                        int cId = Model.SelectedColorIds[i];
+                                        var mau = Model.TatCaMauSac.FirstOrDefault(m => m.MaMau == cId);
+                                        if (mau == null) continue;
+                                        colorImgMap.TryGetValue(cId, out var cModel);
+                                        string cImgUrl = cModel?.HinhAnh ?? "";
+                                        <div class="col-md-6 create-color-img-card" data-color-id="@cId">
+                                            <div class="border bg-white p-2 h-100">
+                                                <input type="hidden" name="ColorImages[@i].MaMau" value="@cId" data-cfield="MaMau" />
+                                                <div class="d-flex align-items-center gap-2 mb-2">
+                                                    <span class="color-dot" style="background-color: @mau.MaHex;"></span>
+                                                    <strong class="small text-uppercase">@mau.TenMau</strong>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img class="adm-thumb-50 create-color-preview"
+                                                         src="@(string.IsNullOrWhiteSpace(cImgUrl) ? "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=200&q=80" : cImgUrl)"
+                                                         alt="@mau.TenMau" />
+                                                    <div class="flex-grow-1 min-w-0">
+                                                        <input type="file" name="ColorImages[@i].HinhAnhFile" data-cfield="HinhAnhFile" accept="image/*" class="form-control form-control-sm rounded-0 mb-1 create-color-file-input" />
+                                                        <input type="text" name="ColorImages[@i].HinhAnh" value="@cImgUrl" data-cfield="HinhAnh" class="adm-input py-1 px-2 small create-color-url-input" placeholder="Hoặc dán URL ảnh màu..." />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     }
                                 </div>
                             </div>
@@ -233,5 +275,90 @@
                 reader.readAsDataURL(input.files[0]);
             }
         }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const colorCatalog = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                Model.TatCaMauSac.Select(m => new { maMau = m.MaMau, tenMau = m.TenMau, maHex = m.MaHex ?? "#111827" })));
+            const colorMap = new Map(colorCatalog.map(c => [c.maMau, c]));
+            const container = document.getElementById('createColorImagesContainer');
+            const defaultThumb = 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=200&q=80';
+
+            function reindexColorCards() {
+                if (!container) return;
+                container.querySelectorAll('.create-color-img-card').forEach((card, idx) => {
+                    card.querySelectorAll('[data-cfield]').forEach(el => {
+                        el.setAttribute('name', `ColorImages[${idx}].${el.getAttribute('data-cfield')}`);
+                    });
+                });
+            }
+
+            function syncColorCards() {
+                if (!container) return;
+                const selectedIds = Array.from(document.querySelectorAll('.create-color-cb:checked'))
+                    .map(cb => parseInt(cb.value, 10))
+                    .sort((a, b) => a - b);
+
+                // Remove unchecked cards
+                container.querySelectorAll('.create-color-img-card').forEach(card => {
+                    const cId = parseInt(card.getAttribute('data-color-id') || '0', 10);
+                    if (!selectedIds.includes(cId)) {
+                        card.remove();
+                    }
+                });
+
+                // Add missing cards
+                selectedIds.forEach(cId => {
+                    if (container.querySelector(`.create-color-img-card[data-color-id="${cId}"]`)) return;
+                    const color = colorMap.get(cId) || { tenMau: `Màu #${cId}`, maHex: '#111827' };
+                    const col = document.createElement('div');
+                    col.className = 'col-md-6 create-color-img-card';
+                    col.setAttribute('data-color-id', cId);
+                    col.innerHTML = `
+                        <div class="border bg-white p-2 h-100">
+                            <input type="hidden" data-cfield="MaMau" value="${cId}" />
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="color-dot" style="background-color: ${color.maHex};"></span>
+                                <strong class="small text-uppercase"></strong>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <img class="adm-thumb-50 create-color-preview" src="${defaultThumb}" alt="" />
+                                <div class="flex-grow-1 min-w-0">
+                                    <input type="file" data-cfield="HinhAnhFile" accept="image/*" class="form-control form-control-sm rounded-0 mb-1 create-color-file-input" />
+                                    <input type="text" data-cfield="HinhAnh" value="" class="adm-input py-1 px-2 small create-color-url-input" placeholder="Hoặc dán URL ảnh màu..." />
+                                </div>
+                            </div>
+                        </div>`;
+                    col.querySelector('strong').textContent = color.tenMau;
+                    container.appendChild(col);
+                });
+
+                reindexColorCards();
+            }
+
+            document.querySelectorAll('.create-color-cb').forEach(cb => {
+                cb.addEventListener('change', syncColorCards);
+            });
+
+            if (container) {
+                container.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('create-color-file-input') && e.target.files?.[0]) {
+                        const card = e.target.closest('.create-color-img-card');
+                        const preview = card?.querySelector('.create-color-preview');
+                        const reader = new FileReader();
+                        reader.onload = ev => { if (preview) preview.src = ev.target.result; };
+                        reader.readAsDataURL(e.target.files[0]);
+                    }
+                });
+                container.addEventListener('input', (e) => {
+                    if (e.target.classList.contains('create-color-url-input')) {
+                        const card = e.target.closest('.create-color-img-card');
+                        const preview = card?.querySelector('.create-color-preview');
+                        if (preview) preview.src = e.target.value.trim() || defaultThumb;
+                    }
+                });
+            }
+
+            reindexColorCards();
+        });
     </script>
 }
